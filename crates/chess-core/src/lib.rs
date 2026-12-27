@@ -4,7 +4,11 @@
 //! UI. All text from outside (FEN, moves) is validated here, so the rest of the
 //! app only ever handles legal positions.
 
+mod facts;
 mod position;
 
+pub use facts::{
+    Hanging, KingFacts, Material, PawnFacts, Phase, PieceAt, PieceCounts, Pin, PositionFacts, Sides,
+};
 pub use position::{FenError, GameOver, GamePosition, MoveError};
-pub use shakmaty::Color;
+pub use shakmaty::{Color, Role, Square};

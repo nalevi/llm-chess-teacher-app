@@ -17,6 +17,13 @@ cargo run -p cli -- analyze --moves "1. e4 e5 2. Nf3 Nc6 3. Bb5" --lines 3 --tim
 cargo run -p cli -- analyze --fen "6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1" --json
 ```
 
+What can be read off the board without an engine, such as hanging pieces, pins
+and pawn structure:
+
+```sh
+cargo run -p cli -- facts --moves "1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. Bg5"
+```
+
 Stockfish is found automatically in the usual places. For another engine, pass
 `--engine <path>` or set `COACH_ENGINE`.
 
@@ -24,7 +31,7 @@ Stockfish is found automatically in the usual places. For another engine, pass
 
 | Crate | Purpose |
 |---|---|
-| `crates/chess-core` | Positions, moves, notation |
+| `crates/chess-core` | Positions, moves, notation, position facts |
 | `crates/uci` | Engine process, protocol, analysis scheduling |
 | `crates/cli` | The `coach` command-line tool |
 

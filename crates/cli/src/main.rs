@@ -18,16 +18,46 @@ struct Cli {
 enum Commands {
     /// Show the engine's best lines for a position.
     Analyze(AnalyzeArgs),
+    /// Show what can be read off the board without an engine.
+    Facts(FactsArgs),
 }
 
 #[derive(Args)]
-struct AnalyzeArgs {
+struct PositionArgs {
     /// Position to start from. Default: the starting position.
     #[arg(long)]
     fen: Option<String>,
     /// Moves to play first, for example "1. e4 e5 2. Nf3".
     #[arg(long)]
     moves: Option<String>,
+}
+
+impl PositionArgs {
+    fn position(&self) -> Result<GamePosition, Box<dyn Error>> {
+        let mut position = match &self.fen {
+            Some(fen) => GamePosition::from_fen(fen)?,
+            None => GamePosition::new(),
+        };
+        if let Some(moves) = &self.moves {
+            position.play_all(moves)?;
+        }
+        Ok(position)
+    }
+}
+
+#[derive(Args)]
+struct FactsArgs {
+    #[command(flatten)]
+    position: PositionArgs,
+    /// Print the result as JSON.
+    #[arg(long)]
+    json: bool,
+}
+
+#[derive(Args)]
+struct AnalyzeArgs {
+    #[command(flatten)]
+    position: PositionArgs,
     /// Number of lines to show.
     #[arg(long, default_value_t = 3, value_parser = value_parser!(u32).range(1..=10))]
     lines: u32,
@@ -46,6 +76,7 @@ struct AnalyzeArgs {
 async fn main() -> ExitCode {
     let result = match Cli::parse().command {
         Commands::Analyze(args) => analyze(args).await,
+        Commands::Facts(args) => facts(&args),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -57,13 +88,7 @@ async fn main() -> ExitCode {
 }
 
 async fn analyze(args: AnalyzeArgs) -> Result<(), Box<dyn Error>> {
-    let mut position = match &args.fen {
-        Some(fen) => GamePosition::from_fen(fen)?,
-        None => GamePosition::new(),
-    };
-    if let Some(moves) = &args.moves {
-        position.play_all(moves)?;
-    }
+    let position = args.position.position()?;
     let path = args.engine.or_else(find_engine::find_engine).ok_or(
         "no Stockfish found. Install it (macOS: brew install stockfish) or pass --engine <path>",
     )?;
@@ -85,6 +110,20 @@ async fn analyze(args: AnalyzeArgs) -> Result<(), Box<dyn Error>> {
         println!("{}", serde_json::to_string_pretty(&*analysis)?);
     } else {
         print_analysis(&engine, &position, &analysis);
+    }
+    Ok(())
+}
+
+fn facts(args: &FactsArgs) -> Result<(), Box<dyn Error>> {
+    let position = args.position.position()?;
+    let facts = position.facts();
+    if args.json {
+        println!("{}", serde_json::to_string_pretty(&facts)?);
+    } else {
+        println!("{}\n", position.fen());
+        for sentence in facts.sentences() {
+            println!("- {sentence}");
+        }
     }
     Ok(())
 }
