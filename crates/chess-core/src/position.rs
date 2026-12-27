@@ -1,13 +1,13 @@
 use serde::Serialize;
 use shakmaty::{
-    CastlingMode, Chess, Color, EnPassantMode, Move, Position,
+    CastlingMode, Chess, Color, EnPassantMode, Move, Position, Square,
     fen::Fen,
     san::{San, SanPlus},
     uci::UciMove,
 };
 use thiserror::Error;
 
-use crate::PieceAt;
+use crate::{PieceAt, facts};
 
 /// A position together with the moves that led to it.
 ///
@@ -25,6 +25,18 @@ pub struct GamePosition {
 pub enum GameOver {
     Checkmate,
     Stalemate,
+}
+
+/// A legal move as it is made on a board, from one square to another.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct BoardMove {
+    #[serde(serialize_with = "facts::square")]
+    pub from: Square,
+    /// For castling, the square the king goes to.
+    #[serde(serialize_with = "facts::square")]
+    pub to: Square,
+    /// The player has to choose a piece. It is added to the UCI move: `e7e8q`.
+    pub promotion: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
@@ -96,6 +108,11 @@ impl GamePosition {
         self.current.turn()
     }
 
+    /// The number of the next move. It goes up after each move by Black.
+    pub fn move_number(&self) -> u32 {
+        self.current.fullmoves().get()
+    }
+
     /// The position before the first move of the history.
     pub fn start(&self) -> Self {
         match &self.start_fen {
@@ -150,6 +167,30 @@ impl GamePosition {
         moves
     }
 
+    /// All legal moves by square. A promotion is listed once, not once per piece.
+    pub fn board_moves(&self) -> Vec<BoardMove> {
+        let mut moves: Vec<BoardMove> = self
+            .current
+            .legal_moves()
+            .iter()
+            .filter_map(|m| match UciMove::from_standard(*m) {
+                UciMove::Normal {
+                    from,
+                    to,
+                    promotion,
+                } => Some(BoardMove {
+                    from,
+                    to,
+                    promotion: promotion.is_some(),
+                }),
+                _ => None,
+            })
+            .collect();
+        moves.sort_by_key(|m| (m.from, m.to));
+        moves.dedup();
+        moves
+    }
+
     pub fn legal_move_count(&self) -> usize {
         self.current.legal_moves().len()
     }
@@ -199,7 +240,7 @@ impl GamePosition {
 
     /// Adds move numbers to a SAN line starting here: `12... Nf6 13. Bg5`.
     pub fn number_line<S: AsRef<str>>(&self, sans: &[S]) -> String {
-        let mut number = self.current.fullmoves().get();
+        let mut number = self.move_number();
         let mut turn = self.turn();
         let mut parts = Vec::with_capacity(sans.len());
         for (i, san) in sans.iter().enumerate() {
@@ -417,6 +458,48 @@ mod tests {
         // Not possible in check.
         assert!(after("e4 f6 d4 g5 Qh5").passed().is_none());
         assert!(after("e4 e5 Nf3 f6 Bc4 d6 Bf7").passed().is_none());
+    }
+
+    #[test]
+    fn lists_moves_for_a_board() {
+        let moves = |fen: &str| {
+            let p = GamePosition::from_fen(fen).unwrap();
+            let moves = p.board_moves();
+            for m in &moves {
+                let piece = if m.promotion { "q" } else { "" };
+                p.clone()
+                    .play(&format!("{}{}{piece}", m.from, m.to))
+                    .unwrap();
+            }
+            serde_json::to_value(moves).unwrap()
+        };
+        // Castling is a move of the king by two squares.
+        let castling = moves("4k3/8/8/8/8/8/3PPP2/3QK2R w K - 0 1");
+        let castling = castling.as_array().unwrap();
+        let king = serde_json::json!({ "from": "e1", "to": "g1", "promotion": false });
+        assert!(castling.contains(&king));
+        assert!(
+            !castling
+                .iter()
+                .any(|m| m["from"] == "e1" && m["to"] == "h1")
+        );
+
+        let promotion = moves("8/4P3/8/8/8/k7/8/K7 w - - 0 1");
+        assert_eq!(
+            promotion,
+            serde_json::json!([
+                { "from": "a1", "to": "b1", "promotion": false },
+                { "from": "e7", "to": "e8", "promotion": true },
+            ])
+        );
+        // En passant.
+        let p = after("e4 a6 e5 d5");
+        assert!(
+            p.board_moves()
+                .iter()
+                .any(|m| (m.from, m.to) == (Square::E5, Square::D6))
+        );
+        assert!(after("f3 e5 g4 Qh4").board_moves().is_empty());
     }
 
     #[test]
