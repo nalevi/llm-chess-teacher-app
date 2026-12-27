@@ -55,19 +55,22 @@ pub fn check_lines(position: &GamePosition, answer: &str) -> Vec<Part> {
 
 /// Text before the next line, the line, and the text after it.
 fn next_line(text: &str) -> Option<(&str, &str, &str)> {
-    let close = text.find(CLOSE)?;
-    // The last opening before it, so that a stray one does not swallow text.
-    let Some(open) = text[..close].rfind(OPEN) else {
-        let after = close + CLOSE.len();
-        let (before, quoted, rest) = next_line(&text[after..])?;
-        let before_end = after + before.len();
-        return Some((&text[..before_end], quoted, rest));
-    };
-    Some((
-        &text[..open],
-        &text[open + OPEN.len()..close],
-        &text[close + CLOSE.len()..],
-    ))
+    // A loop, not recursion: an answer may contain any number of stray brackets.
+    let mut from = 0;
+    while let Some(found) = text[from..].find(CLOSE) {
+        let close = from + found;
+        // The last opening before it, so that a stray one does not swallow text.
+        if let Some(found) = text[from..close].rfind(OPEN) {
+            let open = from + found;
+            return Some((
+                &text[..open],
+                &text[open + OPEN.len()..close],
+                &text[close + CLOSE.len()..],
+            ));
+        }
+        from = close + CLOSE.len();
+    }
+    None
 }
 
 fn check(position: &GamePosition, quoted: &str) -> QuotedLine {
@@ -206,6 +209,17 @@ mod tests {
             check_lines(&p, "[[ ]]"),
             [line(" ", &[], Some(Problem::Empty))]
         );
+    }
+
+    #[test]
+    fn survives_any_number_of_stray_brackets() {
+        let p = GamePosition::new();
+        let stray = "]]".repeat(100_000);
+        let parts = check_lines(&p, &format!("{stray}[[e4]]"));
+        assert_eq!(parts, [text(&stray), line("e4", &["e4"], None)]);
+        assert_eq!(check_lines(&p, &stray), [text(&stray)]);
+        let stray = "[[".repeat(100_000);
+        assert_eq!(check_lines(&p, &stray), [text(&stray)]);
     }
 
     #[test]
