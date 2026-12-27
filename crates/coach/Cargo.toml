@@ -1,0 +1,33 @@
+[package]
+name = "coach"
+description = "Chess tools for an LLM, and checks on what it says"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+axum.workspace = true
+chess-core.workspace = true
+getrandom.workspace = true
+rmcp.workspace = true
+serde.workspace = true
+tokio.workspace = true
+uci.workspace = true
+
+[dev-dependencies]
+reqwest = { version = "0.13", default-features = false }
+rmcp = { workspace = true, features = ["client", "transport-streamable-http-client-reqwest"] }
+serde_json.workspace = true
+
+# The scripted engine of the `uci` crate. Tests can only run programs that
+# belong to their own package, so it is built here a second time.
+[[bin]]
+name = "coach-fake-engine"
+path = "../uci/fake-engine/main.rs"
+test = false
+doc = false
+
+[lints]
+workspace = true

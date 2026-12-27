@@ -7,6 +7,8 @@ use shakmaty::{
 };
 use thiserror::Error;
 
+use crate::PieceAt;
+
 /// A position together with the moves that led to it.
 ///
 /// The history matters: an engine needs it to recognise repetitions.
@@ -66,22 +68,21 @@ impl GamePosition {
         })
     }
 
-    /// Plays one move given as SAN (`Nf3`) or UCI (`g1f3`).
-    pub fn play(&mut self, input: &str) -> Result<(), MoveError> {
+    /// Plays one move given as SAN (`Nf3`) or UCI (`g1f3`). Returns it in SAN,
+    /// with the correct check or mate sign.
+    pub fn play(&mut self, input: &str) -> Result<String, MoveError> {
         let m = self.parse_move(input)?;
+        let san = SanPlus::from_move(self.current.clone(), m).to_string();
         self.apply(m);
-        Ok(())
+        Ok(san)
     }
 
     /// Plays a sequence such as `1. e4 e5 2. Nf3`. Move numbers are optional.
     /// If any move is wrong, the position is left unchanged.
     pub fn play_all(&mut self, text: &str) -> Result<(), MoveError> {
         let mut next = self.clone();
-        for token in text.split_whitespace() {
-            let token = strip_move_number(token);
-            if !token.is_empty() {
-                next.play(token)?;
-            }
+        for token in split_moves(text) {
+            next.play(token)?;
         }
         *self = next;
         Ok(())
@@ -93,6 +94,48 @@ impl GamePosition {
 
     pub fn turn(&self) -> Color {
         self.current.turn()
+    }
+
+    /// The position before the first move of the history.
+    pub fn start(&self) -> Self {
+        match &self.start_fen {
+            Some(fen) => Self::from_fen(fen).expect("was validated when it was set"),
+            None => Self::new(),
+        }
+    }
+
+    /// The moves that led here, in SAN.
+    pub fn history(&self) -> Vec<String> {
+        let moves: Vec<String> = self.moves.iter().map(ToString::to_string).collect();
+        self.start().uci_line_to_san(&moves)
+    }
+
+    /// The same board with the other side to move, as if the side to move had
+    /// passed. `None` in check, where passing makes no sense. The history is
+    /// dropped, since it contains no such move.
+    pub fn passed(&self) -> Option<Self> {
+        if self.current.is_check() {
+            return None;
+        }
+        let current = self.current.clone().swap_turn().ok()?;
+        Some(Self {
+            start_fen: Some(render_fen(&current)),
+            moves: Vec::new(),
+            current,
+        })
+    }
+
+    /// All pieces on the board, from a1 to h8.
+    pub fn pieces(&self) -> Vec<PieceAt> {
+        self.current
+            .board()
+            .iter()
+            .map(|(square, piece)| PieceAt {
+                side: piece.color,
+                role: piece.role,
+                square,
+            })
+            .collect()
     }
 
     /// All legal moves in SAN, sorted alphabetically.
@@ -224,11 +267,18 @@ fn render_fen(position: &Chess) -> String {
     Fen::from_position(position, EnPassantMode::Legal).to_string()
 }
 
-/// `12.Nf3` -> `Nf3`, `12.` -> ``, `12...` -> ``, `Nf3` -> `Nf3`.
+/// Splits text such as `1. e4 e5 2.Nf3` into moves, without checking them.
+pub fn split_moves(text: &str) -> impl Iterator<Item = &str> {
+    text.split_whitespace()
+        .map(strip_move_number)
+        .filter(|token| !token.is_empty())
+}
+
+/// `12.Nf3` -> `Nf3`, `12.` -> ``, `12...` -> ``, `...Nf6` -> `Nf6`.
 fn strip_move_number(token: &str) -> &str {
     let rest = token.trim_start_matches(|c: char| c.is_ascii_digit());
-    if rest.len() < token.len() && rest.starts_with('.') {
-        rest.trim_start_matches('.')
+    if rest.starts_with(['.', '…']) {
+        rest.trim_start_matches(['.', '…'])
     } else {
         token
     }
@@ -331,6 +381,42 @@ mod tests {
     fn line_conversion_stops_at_illegal_move() {
         let sans = GamePosition::new().uci_line_to_san(&["e2e4", "e2e4", "g1f3"]);
         assert_eq!(sans, ["e4"]);
+    }
+
+    #[test]
+    fn play_returns_the_move_with_its_real_sign() {
+        let mut p = after("f3 e5 g4");
+        assert_eq!(p.play("d8h4").unwrap(), "Qh4#");
+    }
+
+    #[test]
+    fn history_starts_from_the_first_position() {
+        let p = after("1. e4 e5 2. Nf3");
+        assert_eq!(p.history(), ["e4", "e5", "Nf3"]);
+        assert_eq!(p.start().fen(), GamePosition::new().fen());
+
+        let fen = "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1";
+        let mut p = GamePosition::from_fen(fen).unwrap();
+        p.play("e4").unwrap();
+        assert_eq!(p.history(), ["e4"]);
+        assert_eq!(p.start().fen(), fen);
+    }
+
+    #[test]
+    fn splits_moves_with_all_kinds_of_numbers() {
+        let moves: Vec<&str> = split_moves("1. e4 e5 2.Nf3 2...Nc6 3… a6 ...Nf6 O-O").collect();
+        assert_eq!(moves, ["e4", "e5", "Nf3", "Nc6", "a6", "Nf6", "O-O"]);
+    }
+
+    #[test]
+    fn passing_changes_the_side_to_move_only() {
+        let passed = after("e4 e5").passed().unwrap();
+        assert_eq!(passed.turn(), Color::Black);
+        assert_eq!(passed.pieces(), after("e4 e5").pieces());
+        assert!(passed.uci_command().starts_with("position fen "));
+        // Not possible in check.
+        assert!(after("e4 f6 d4 g5 Qh5").passed().is_none());
+        assert!(after("e4 e5 Nf3 f6 Bc4 d6 Bf7").passed().is_none());
     }
 
     #[test]

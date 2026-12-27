@@ -27,4 +27,4 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           brew install stockfish
-          COACH_ENGINE="$(brew --prefix)/bin/stockfish" cargo test -p uci --test stockfish --locked
+          COACH_ENGINE="$(brew --prefix)/bin/stockfish" cargo test -p uci -p coach --test stockfish --locked

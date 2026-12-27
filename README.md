@@ -33,11 +33,12 @@ Stockfish is found automatically in the usual places. For another engine, pass
 |---|---|
 | `crates/chess-core` | Positions, moves, notation, position facts |
 | `crates/uci` | Engine process, protocol, analysis scheduling |
+| `crates/coach` | Chess tools for an LLM (MCP), checks on its answers |
 | `crates/cli` | The `coach` command-line tool |
 
 ```sh
 cargo test --workspace
-COACH_ENGINE=/opt/homebrew/bin/stockfish cargo test -p uci --test stockfish
+COACH_ENGINE=/opt/homebrew/bin/stockfish cargo test -p uci -p coach --test stockfish
 ```
 
 The first command needs no engine; it uses a scripted fake one.

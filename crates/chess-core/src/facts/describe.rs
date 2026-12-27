@@ -19,14 +19,7 @@ impl PositionFacts {
             }
             None => format!("{turn} is to move in the {}.", phase(self.phase)),
         });
-        if self.game_over.is_none() && !self.checkers.is_empty() {
-            out.push(format!(
-                "{turn} is in check from {}.",
-                list(self.checkers.iter().map(piece))
-            ));
-        }
-        out.extend(self.hanging.iter().map(|h| self.hanging(h)));
-        out.extend(self.pins.iter().map(pin));
+        out.extend(self.tactics());
         self.material(&mut out);
         for color in [Color::White, Color::Black] {
             self.pawns(color, &mut out);
@@ -37,6 +30,21 @@ impl PositionFacts {
                 self.king(color, &mut out);
             }
         }
+        out
+    }
+
+    /// Only checks, hanging pieces and pins.
+    pub fn tactics(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        if self.game_over.is_none() && !self.checkers.is_empty() {
+            out.push(format!(
+                "{} is in check from {}.",
+                side(self.side_to_move),
+                list(self.checkers.iter().map(piece))
+            ));
+        }
+        out.extend(self.hanging.iter().map(|h| self.hanging(h)));
+        out.extend(self.pins.iter().map(pin));
         out
     }
 
