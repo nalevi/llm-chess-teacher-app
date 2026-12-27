@@ -21,10 +21,12 @@ the Claude Code backend (section 5) and the build order (section 12).
 Step 1 of 5 is done: `chess-core`, `uci` (engine process, scheduler, cache,
 restart) and the `coach analyze` command.
 
+Verified:
+- Build and tests on macOS (locally and in CI), Linux and Windows (in CI).
+- Real-engine tests against Stockfish 19 on macOS, and Stockfish 16 earlier.
+
 Not verified yet:
-- Build and tests on macOS and Windows. So far only run on Linux.
-- Stockfish 19. Real-engine tests ran against Stockfish 16 only.
-- `.github/workflows/ci.yml` had to be added by hand; check that it exists.
+- A real engine on Windows. CI runs only the fake-engine tests there.
 
 ## Next: step 2, coach in the terminal
 
