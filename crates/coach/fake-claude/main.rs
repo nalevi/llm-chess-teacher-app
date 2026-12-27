@@ -14,7 +14,8 @@
 //! | `bad-token` | Uses a wrong token for the tools |
 //! | `extra-tool` | Reports a tool that is not ours |
 //! | `signed-out`, `limit`, `no-model` | Fails like Claude Code does |
-//! | `crash` | Prints an error and exits in the middle of the answer |
+//! | `crash` | Prints an error and exits in the middle of a line |
+//! | `mute` | Prints an error and closes its output, but keeps running (Unix) |
 //! | `hang:<file>` | Starts an answer, then only keeps writing to the file |
 
 use std::{
@@ -93,7 +94,21 @@ fn main() {
     // Not everything on standard output is a message.
     println!("a stray line");
     text_block(&["Play [", "[e4 e", "5]] and not [[Ke", "2]]."]);
+    if mode == "mute" {
+        eprintln!("something broke");
+        // Only the shell can close standard output without unsafe code here.
+        // It takes the place of this process and keeps standard error open.
+        #[cfg(unix)]
+        {
+            use std::os::unix::process::CommandExt;
+            let error = std::process::Command::new("sh")
+                .args(["-c", "exec sleep 60 >&-"])
+                .exec();
+            expect(false, &error.to_string());
+        }
+    }
     if mode == "crash" {
+        text_block(&["Then [[e4"]);
         eprintln!("something broke");
         exit(1);
     }

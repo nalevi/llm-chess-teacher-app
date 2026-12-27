@@ -105,10 +105,15 @@ impl ClaudeCode {
             line.clear();
             match stdout.read_until(b'\n', &mut line).await {
                 Ok(0) | Err(_) => {
-                    let reason = last_words.await.ok().flatten();
-                    return Err(BackendError::Failed(
-                        reason.unwrap_or_else(|| "it stopped without an answer".into()),
-                    ));
+                    // It may still run, and would then keep stderr open.
+                    if timeout(EXIT_TIMEOUT, child.wait()).await.is_err() {
+                        let _ = child.start_kill();
+                    }
+                    let reason = match timeout(EXIT_TIMEOUT, last_words).await {
+                        Ok(Ok(Some(line))) => line,
+                        _ => "it stopped without an answer".to_owned(),
+                    };
+                    return Err(BackendError::Failed(reason));
                 }
                 Ok(_) => {}
             }
@@ -140,7 +145,7 @@ impl Backend for ClaudeCode {
             let files = match Files::create(&tools) {
                 Ok(files) => files,
                 Err(error) => {
-                    let _ = tx.send(Err(backend.start_error(&error))).await;
+                    let _ = tx.send(Err(BackendError::Setup(error.to_string()))).await;
                     return;
                 }
             };
@@ -324,10 +329,15 @@ impl Output {
 /// The first message says what Claude Code is about to work with. It comes
 /// before anything is sent to the LLM.
 fn check_setup(init: &Value) -> Result<(), BackendError> {
-    if let Some(source) = init["apiKeySource"].as_str()
-        && source != "none"
-    {
-        return Err(BackendError::ApiKeyInUse(source.to_owned()));
+    match init["apiKeySource"].as_str() {
+        Some("none") => {}
+        Some(source) => return Err(BackendError::ApiKeyInUse(source.to_owned())),
+        // Better no answer than one that is billed without notice.
+        None => {
+            return Err(BackendError::Failed(
+                "Claude Code did not say whether it uses an API key".into(),
+            ));
+        }
     }
     let connected = init["mcp_servers"]
         .as_array()
@@ -374,6 +384,9 @@ mod tests {
             check_setup(&key),
             Err(BackendError::ApiKeyInUse("ANTHROPIC_API_KEY".into()))
         );
+        let mut silent = init();
+        silent.as_object_mut().unwrap().remove("apiKeySource");
+        assert!(matches!(check_setup(&silent), Err(BackendError::Failed(_))));
         let mut failed = init();
         failed["mcp_servers"][0]["status"] = "failed".into();
         assert_eq!(check_setup(&failed), Err(BackendError::ToolsUnavailable));

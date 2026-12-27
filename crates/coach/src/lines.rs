@@ -7,7 +7,8 @@ use chess_core::{GamePosition, split_moves};
 
 const OPEN: &str = "[[";
 const CLOSE: &str = "]]";
-/// An opening without an end is treated as text after this many bytes.
+/// Anything longer, brackets included, is text. Otherwise an opening without an
+/// end would hold back the rest of the answer.
 const LONGEST_LINE: usize = 1000;
 
 /// A piece of an answer.
@@ -111,7 +112,9 @@ fn next_line(text: &str) -> Option<(&str, &str, &str)> {
     while let Some(found) = text[from..].find(CLOSE) {
         let close = from + found;
         // The last opening before it, so that a stray one does not swallow text.
-        if let Some(found) = text[from..close].rfind(OPEN) {
+        if let Some(found) = text[from..close].rfind(OPEN)
+            && close + CLOSE.len() - (from + found) <= LONGEST_LINE
+        {
             let open = from + found;
             return Some((
                 &text[..open],
@@ -297,6 +300,26 @@ mod tests {
                 }
                 parts.extend(checker.finish());
                 assert_eq!(merged(parts), check_lines(&p, answer), "{answer} by {size}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_length_limit_is_the_same_while_arriving() {
+        let p = GamePosition::new();
+        for (length, is_line) in [(LONGEST_LINE, true), (LONGEST_LINE + 1, false)] {
+            let answer = format!("[[{}]]", "x".repeat(length - 4));
+            let whole = check_lines(&p, &answer);
+            assert_eq!(matches!(whole[..], [Part::Line(_)]), is_line);
+            for size in [1, 7, 100, length] {
+                let mut checker = LineChecker::new(p.clone());
+                let mut parts = Vec::new();
+                for chunk in answer.as_bytes().chunks(size) {
+                    parts.extend(checker.push(std::str::from_utf8(chunk).unwrap()));
+                }
+                parts.extend(checker.finish());
+                let has_line = parts.iter().any(|p| matches!(p, Part::Line(_)));
+                assert_eq!(has_line, is_line, "{length} by {size}");
             }
         }
     }

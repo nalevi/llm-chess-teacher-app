@@ -71,6 +71,7 @@ impl Coach {
             answer: self.backend.ask(prompt, access),
             checker,
             ready: Vec::new().into_iter(),
+            error: None,
             ended: false,
             _ticket: ticket,
         })
@@ -84,6 +85,8 @@ pub struct CoachAnswer {
     answer: Answer,
     checker: LineChecker,
     ready: std::vec::IntoIter<Part>,
+    /// Comes after everything in `ready`.
+    error: Option<BackendError>,
     ended: bool,
     _ticket: Ticket,
 }
@@ -96,7 +99,7 @@ impl CoachAnswer {
                 return Some(Ok(CoachEvent::Part(part)));
             }
             if self.ended {
-                return None;
+                return self.error.take().map(Err);
             }
             match self.answer.next().await {
                 Some(Ok(Event::Text(text))) => {
@@ -105,12 +108,9 @@ impl CoachAnswer {
                 Some(Ok(Event::ToolCall { name, input })) => {
                     return Some(Ok(CoachEvent::ToolCall { name, input }));
                 }
-                Some(Err(error)) => {
+                end => {
                     self.ended = true;
-                    return Some(Err(error));
-                }
-                None => {
-                    self.ended = true;
+                    self.error = end.and_then(Result::err);
                     self.ready = self.checker.finish().into_iter();
                 }
             }

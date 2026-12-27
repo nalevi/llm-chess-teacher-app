@@ -79,13 +79,15 @@ async fn print_answer(
     let mut tools = Vec::new();
     while let Some(event) = answer.next().await {
         match event {
-            Ok(CoachEvent::Part(Part::Text(text))) => print!("{text}"),
+            Ok(CoachEvent::Part(Part::Text(text))) => print!("{}", printable(&text)),
             Ok(CoachEvent::Part(Part::Line(line))) => {
                 lines += 1;
                 unverified += usize::from(line.problem.is_some());
-                print!("{}", show_line(position, &line));
+                print!("{}", printable(&show_line(position, &line)));
             }
-            Ok(CoachEvent::ToolCall { name, input }) => tools.push(show_call(&name, &input)),
+            Ok(CoachEvent::ToolCall { name, input }) => {
+                tools.push(printable(&show_call(&name, &input)))
+            }
             Err(error) => {
                 println!();
                 return Err(error.into());
@@ -105,6 +107,13 @@ async fn print_answer(
     };
     println!("Looked up: {tools}");
     Ok(())
+}
+
+/// Control characters could change the terminal, and the text is not ours.
+fn printable(text: &str) -> String {
+    text.chars()
+        .filter(|c| !c.is_control() || matches!(c, '\n' | '\t'))
+        .collect()
 }
 
 fn show_line(position: &GamePosition, line: &QuotedLine) -> String {
@@ -129,5 +138,15 @@ fn show_call(name: &str, input: &Value) -> String {
         name.to_owned()
     } else {
         format!("{name} ({})", lines.join("; "))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn answers_cannot_control_the_terminal() {
+        assert_eq!(printable("a\u{1b}[2J\u{7}\r\n\tő"), "a[2J\n\tő");
     }
 }

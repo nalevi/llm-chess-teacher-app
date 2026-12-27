@@ -41,6 +41,8 @@ pub enum Event {
 pub enum BackendError {
     #[error("could not start {program}: {reason}")]
     Start { program: String, reason: String },
+    #[error("could not write the temporary files for the LLM: {0}")]
+    Setup(String),
     #[error("Claude Code is not signed in; run `claude auth login`")]
     NotSignedIn,
     #[error(

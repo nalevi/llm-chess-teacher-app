@@ -117,13 +117,20 @@ async fn explains_failures() {
 
     // What arrived before the crash is not lost.
     let (events, error) = ask(fake(), "MODE:crash").await;
-    assert_eq!(text(&events), "Play <e4 e5> and not !Ke2!.");
+    assert_eq!(text(&events), "Play <e4 e5> and not !Ke2!.\n\nThen [[e4");
     assert_eq!(error, Some(BackendError::Failed("something broke".into())));
 
     let (_, error) = ask(ClaudeCode::new("no-such-program"), "Hello?").await;
     let error = error.unwrap();
     assert!(matches!(error, BackendError::Start { .. }));
     assert!(error.to_string().contains("no-such-program"));
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn reports_an_error_even_if_claude_keeps_running() {
+    let (_, error) = ask(fake(), "MODE:mute").await;
+    assert_eq!(error, Some(BackendError::Failed("something broke".into())));
 }
 
 /// The scripted program writes to `file` for as long as it runs.
