@@ -1,6 +1,6 @@
 # Architecture overview
 
-Status: **step 1 of 5 implemented** (engine handling and command-line tool) · 2026-12-27
+Status: **step 1 of 5 implemented** (engine handling and command-line tool), step 2 in progress · 2026-12-27
 
 A small desktop chess analyzer with a board, an evaluation bar, the engine's best lines, and a chat window where an LLM coach explains the current position. Any UCI engine can be plugged in. The coach gets its chess facts from the app through MCP tools.
 
@@ -132,6 +132,8 @@ Principles:
 
 **Transport.** The app serves the tools over Streamable HTTP on `127.0.0.1`, on a random free port. Each question gets its own short-lived token, which also tells the server which pinned position the tools should answer for. Requests without a valid token, or with an unexpected `Origin` or `Host` header, are rejected.
 
+Step 2 builds all of these except `get_game_review` (step 5) and `show_on_board` (step 4). Opening names are not included yet.
+
 Access for other MCP clients, such as Claude Desktop, is a later option and off by default.
 
 ## 5. LLM backends
@@ -203,7 +205,7 @@ This is the main product risk. An August 2026 study of LLM chess commentary ([ar
 Safeguards:
 
 1. Evaluations and lines must come from context or a tool result. The prompt tells the model to say when it does not know.
-2. The model writes lines in a fixed markup. The app replays them: legal lines become clickable, illegal ones are marked as unverified.
+2. The model writes lines in a fixed markup. The app replays them from the position asked about: legal lines become clickable. Illegal ones, and moves wrongly called check or mate, are marked as unverified.
 3. Each answer can show which tool results it used.
 4. A set of 30 to 50 test positions with known key ideas is run whenever the prompt, tools or model changes.
 
