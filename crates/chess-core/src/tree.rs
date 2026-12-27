@@ -5,6 +5,9 @@ use serde::{Deserialize, Serialize};
 use crate::{Color, GamePosition, MoveError, facts};
 
 /// Names a position in one [`GameTree`]. Stays valid as the tree grows.
+///
+/// It means nothing in another tree, and the tree cannot notice that: whoever
+/// replaces a game has to drop the IDs of the old one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct NodeId(usize);
@@ -77,6 +80,7 @@ impl GameTree {
         NodeId(0)
     }
 
+    /// The position being looked at.
     pub fn current(&self) -> NodeId {
         self.current
     }
@@ -130,6 +134,8 @@ impl GameTree {
         next.is_some()
     }
 
+    /// Goes to the starting position. "Forward" then leads back along the same
+    /// line.
     pub fn to_start(&mut self) {
         self.current = self.root();
     }

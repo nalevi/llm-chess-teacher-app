@@ -51,7 +51,8 @@ Three pull requests, each reviewed by the owner before the next one starts:
 1. Done: game tree in `chess-core` (`GameTree`) and legal moves by square for the
    board (`GamePosition::board_moves`).
 2. Window with board, evaluation bar and best lines (`src-tauri`, `ui`). Tauri 2;
-   needs Node.js 24. CI builds it on all three systems.
+   needs Node.js 24. CI builds it on all three systems. A `NodeId` from the UI
+   may belong to a game that was just replaced; commands must refuse those.
 3. Move list with variations, arrow keys, FEN, settings, engine errors.
 
 The coach's chat comes in step 4.
