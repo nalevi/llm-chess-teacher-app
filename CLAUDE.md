@@ -1,0 +1,64 @@
+# LLM chess teacher
+
+Desktop chess analyzer with an LLM coach. The engine judges, Rust code extracts
+facts, the LLM explains. The LLM never calculates chess itself.
+
+Read `ARCHITECTURE.md` before design work. It holds the stack, the MCP tool list,
+the Claude Code backend (section 5) and the build order (section 12).
+
+## Owner's decisions
+
+- GPL-3.0 is fine long term.
+- First LLM backend: Claude through the owner's **Claude Pro subscription**, by
+  running the installed `claude -p`. No API key. Local models later; this machine
+  cannot run them.
+- macOS first in development, but as platform-independent as possible (Windows,
+  Linux). Platform-specific code stays in one small module.
+- Stack: Rust, Tauri 2, Svelte 5 + TypeScript, chessground, shakmaty, rmcp.
+
+## Current state (2026-12-27)
+
+Step 1 of 5 is done: `chess-core`, `uci` (engine process, scheduler, cache,
+restart) and the `coach analyze` command.
+
+Not verified yet:
+- Build and tests on macOS and Windows. So far only run on Linux.
+- Stockfish 19. Real-engine tests ran against Stockfish 16 only.
+- `.github/workflows/ci.yml` had to be added by hand; check that it exists.
+
+## Next: step 2, coach in the terminal
+
+New crate `crates/coach`, plus an `ask` command in the CLI.
+
+1. Position facts in `chess-core`: material, hanging pieces, pins, pawn
+   structure, king safety, phase.
+2. MCP server with rmcp over localhost HTTP. One token per question, tied to the
+   position the question was asked about.
+3. Claude Code backend behind a trait. The flag combination in `ARCHITECTURE.md`
+   is untested; try it first. Do not use `--bare`, it ignores the subscription
+   login. Remove `ANTHROPIC_API_KEY` from the child's environment.
+4. Line checker: replay the lines the LLM quotes, mark illegal ones.
+5. A fake `claude` program for tests, so CI needs no account.
+6. Then judge the explanations on real positions before starting the UI.
+
+## Rules
+
+- Scores in public APIs are always from White's point of view.
+- Text from outside (FEN, moves) goes through `GamePosition` before it reaches
+  the engine. Stockfish 19 exits on invalid input.
+- Only the scheduler's worker talks to the engine; never send a position before
+  the previous search's `bestmove`.
+- MCP tools never change the game, choose an engine or touch files.
+- The core crates must not depend on Tauri.
+
+## Commands
+
+```sh
+cargo fmt --all --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+COACH_ENGINE=/opt/homebrew/bin/stockfish cargo test -p uci --test stockfish
+```
+
+All must pass before a step counts as done. `crates/uci/fake-engine` is a
+scripted engine that fails on protocol mistakes; extend it for new engine tests.

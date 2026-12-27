@@ -1,0 +1,22 @@
+[package]
+name = "cli"
+description = "Command-line front end, used to try the core without the desktop app"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "coach"
+path = "src/main.rs"
+
+[dependencies]
+chess-core.workspace = true
+clap.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+uci.workspace = true
+
+[lints]
+workspace = true

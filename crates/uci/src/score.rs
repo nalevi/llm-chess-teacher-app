@@ -1,0 +1,80 @@
+use std::fmt;
+
+use chess_core::Color;
+use serde::Serialize;
+
+/// An engine evaluation.
+///
+/// UCI reports scores from the side to move. [`Score::for_white`] converts
+/// them once, when results are assembled; public results are always from
+/// White's point of view.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Score {
+    /// Hundredths of a pawn.
+    Centipawns(i32),
+    /// Moves until mate. Negative means the point-of-view side gets mated.
+    Mate(i32),
+}
+
+impl Score {
+    pub(crate) fn for_white(self, side_to_move: Color) -> Self {
+        match (side_to_move, self) {
+            (Color::White, score) => score,
+            (Color::Black, Score::Centipawns(cp)) => Score::Centipawns(cp.saturating_neg()),
+            (Color::Black, Score::Mate(n)) => Score::Mate(n.saturating_neg()),
+        }
+    }
+}
+
+impl fmt::Display for Score {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Score::Centipawns(0) => f.write_str("0.00"),
+            Score::Centipawns(cp) => write!(f, "{:+.2}", f64::from(cp) / 100.0),
+            Score::Mate(n) => write!(f, "#{n}"),
+        }
+    }
+}
+
+/// Expected result in permille: win, draw, loss.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct Wdl {
+    pub win: u32,
+    pub draw: u32,
+    pub loss: u32,
+}
+
+impl Wdl {
+    pub(crate) fn for_white(self, side_to_move: Color) -> Self {
+        match side_to_move {
+            Color::White => self,
+            Color::Black => Wdl {
+                win: self.loss,
+                draw: self.draw,
+                loss: self.win,
+            },
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn black_scores_are_flipped() {
+        let flip = |s: Score| s.for_white(Color::Black);
+        assert_eq!(flip(Score::Centipawns(35)), Score::Centipawns(-35));
+        assert_eq!(flip(Score::Mate(-2)), Score::Mate(2));
+        assert_eq!(Score::Mate(3).for_white(Color::White), Score::Mate(3));
+    }
+
+    #[test]
+    fn display() {
+        assert_eq!(Score::Centipawns(35).to_string(), "+0.35");
+        assert_eq!(Score::Centipawns(-120).to_string(), "-1.20");
+        assert_eq!(Score::Centipawns(0).to_string(), "0.00");
+        assert_eq!(Score::Mate(-2).to_string(), "#-2");
+    }
+}

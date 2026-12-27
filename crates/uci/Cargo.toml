@@ -1,0 +1,27 @@
+[package]
+name = "uci"
+description = "UCI engine process, protocol and analysis scheduling"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+chess-core.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+# A scripted engine used by the integration tests. See its source for the modes.
+[[bin]]
+name = "fake-engine"
+path = "fake-engine/main.rs"
+test = false
+doc = false
+
+[lints]
+workspace = true
