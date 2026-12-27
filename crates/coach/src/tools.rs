@@ -201,7 +201,7 @@ async fn analyze_line(q: &Question, line: &str) -> Result<String, String> {
     Ok(out)
 }
 
-fn describe_position(position: &GamePosition) -> String {
+pub(crate) fn describe_position(position: &GamePosition) -> String {
     let mut out = format!(
         "FEN: {}\n{} to move.\n",
         position.fen(),
@@ -249,7 +249,7 @@ fn describe_position(position: &GamePosition) -> String {
     out
 }
 
-fn bullets(sentences: &[String]) -> String {
+pub(crate) fn bullets(sentences: &[String]) -> String {
     let lines: Vec<String> = sentences.iter().map(|s| format!("- {s}")).collect();
     lines.join("\n")
 }

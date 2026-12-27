@@ -11,6 +11,7 @@ repository = "https://github.com/nalevi/llm-chess-teacher-app"
 
 [workspace.dependencies]
 chess-core = { path = "crates/chess-core" }
+coach = { path = "crates/coach" }
 uci = { path = "crates/uci" }
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
 clap = { version = "4", features = ["derive", "env"] }
@@ -19,6 +20,7 @@ rmcp = { version = "=3.17.0", default-features = false, features = ["base64", "m
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 shakmaty = "0.31"
+tempfile = "3"
 thiserror = "2"
 tokio = { version = "1", features = ["io-util", "macros", "net", "process", "rt-multi-thread", "sync", "time"] }
 

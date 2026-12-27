@@ -7,6 +7,8 @@ use chess_core::{GamePosition, split_moves};
 
 const OPEN: &str = "[[";
 const CLOSE: &str = "]]";
+/// An opening without an end is treated as text after this many bytes.
+const LONGEST_LINE: usize = 1000;
 
 /// A piece of an answer.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -38,6 +40,58 @@ pub enum Problem {
 
 /// Splits an answer into text and lines, and replays each line from `position`.
 pub fn check_lines(position: &GamePosition, answer: &str) -> Vec<Part> {
+    let (mut parts, rest) = complete_parts(position, answer);
+    if !rest.is_empty() {
+        parts.push(Part::Text(rest.to_owned()));
+    }
+    parts
+}
+
+/// Does the same as [`check_lines`] while the answer is still arriving. Text is
+/// passed on at once, lines as soon as they are complete.
+#[derive(Debug)]
+pub struct LineChecker {
+    position: GamePosition,
+    /// What may be the beginning of a line.
+    pending: String,
+}
+
+impl LineChecker {
+    pub fn new(position: GamePosition) -> Self {
+        Self {
+            position,
+            pending: String::new(),
+        }
+    }
+
+    pub fn push(&mut self, text: &str) -> Vec<Part> {
+        self.pending.push_str(text);
+        let (mut parts, rest) = complete_parts(&self.position, &self.pending);
+        let keep = match rest.rfind(OPEN) {
+            Some(open) if rest.len() - open <= LONGEST_LINE => open,
+            // The second bracket may be on its way.
+            _ if rest.ends_with('[') => rest.len() - 1,
+            _ => rest.len(),
+        };
+        let (text, pending) = rest.split_at(keep);
+        if !text.is_empty() {
+            parts.push(Part::Text(text.to_owned()));
+        }
+        self.pending = pending.to_owned();
+        parts
+    }
+
+    /// Returns what was held back, once the answer is complete.
+    pub fn finish(&mut self) -> Vec<Part> {
+        match std::mem::take(&mut self.pending) {
+            rest if rest.is_empty() => Vec::new(),
+            rest => vec![Part::Text(rest)],
+        }
+    }
+}
+
+/// Everything up to the last complete line, and the rest.
+fn complete_parts<'a>(position: &GamePosition, answer: &'a str) -> (Vec<Part>, &'a str) {
     let mut parts = Vec::new();
     let mut rest = answer;
     while let Some((before, quoted, after)) = next_line(rest) {
@@ -47,10 +101,7 @@ pub fn check_lines(position: &GamePosition, answer: &str) -> Vec<Part> {
         parts.push(Part::Line(check(position, quoted)));
         rest = after;
     }
-    if !rest.is_empty() {
-        parts.push(Part::Text(rest.to_owned()));
-    }
-    parts
+    (parts, rest)
 }
 
 /// Text before the next line, the line, and the text after it.
@@ -78,22 +129,18 @@ fn check(position: &GamePosition, quoted: &str) -> QuotedLine {
     let mut moves = Vec::new();
     let mut problem = None;
     for token in split_moves(quoted) {
-        match position.play(token) {
-            Ok(san) => {
-                let sign = claimed_sign(token);
-                if (sign == Some('#') && !san.ends_with('#'))
-                    || (sign == Some('+') && !san.ends_with(['+', '#']))
-                {
-                    problem = Some(Problem::WrongSign(token.to_owned()));
-                    break;
-                }
-                moves.push(san);
-            }
-            Err(_) => {
-                problem = Some(Problem::NotPlayable(token.to_owned()));
-                break;
-            }
+        let Ok(san) = position.play(token) else {
+            problem = Some(Problem::NotPlayable(token.to_owned()));
+            break;
+        };
+        let sign = claimed_sign(token);
+        if (sign == Some('#') && !san.ends_with('#'))
+            || (sign == Some('+') && !san.ends_with(['+', '#']))
+        {
+            problem = Some(Problem::WrongSign(token.to_owned()));
+            break;
         }
+        moves.push(san);
     }
     if moves.is_empty() && problem.is_none() {
         problem = Some(Problem::Empty);
@@ -220,6 +267,53 @@ mod tests {
         assert_eq!(check_lines(&p, &stray), [text(&stray)]);
         let stray = "[[".repeat(100_000);
         assert_eq!(check_lines(&p, &stray), [text(&stray)]);
+    }
+
+    #[test]
+    fn checks_lines_while_they_arrive() {
+        let p = after("e4");
+        let merged = |parts: Vec<Part>| {
+            let mut out: Vec<Part> = Vec::new();
+            for part in parts {
+                match (out.last_mut(), part) {
+                    (Some(Part::Text(before)), Part::Text(next)) => before.push_str(&next),
+                    (_, part) => out.push(part),
+                }
+            }
+            out
+        };
+        for answer in [
+            "Play [[e5 Nf3]], not [[Ke7]] – or [[c5]]",
+            "a [b] ]] [[[e5]] [[ x [[c5]] é [[e5",
+            "[[e5]][[c5]]",
+            "ends with [",
+        ] {
+            let chars: Vec<char> = answer.chars().collect();
+            for size in 1..=chars.len() {
+                let mut checker = LineChecker::new(p.clone());
+                let mut parts = Vec::new();
+                for chunk in chars.chunks(size) {
+                    parts.extend(checker.push(&chunk.iter().collect::<String>()));
+                }
+                parts.extend(checker.finish());
+                assert_eq!(merged(parts), check_lines(&p, answer), "{answer} by {size}");
+            }
+        }
+    }
+
+    #[test]
+    fn text_is_not_held_back_without_need() {
+        let mut checker = LineChecker::new(GamePosition::new());
+        assert_eq!(checker.push("Best is "), [text("Best is ")]);
+        assert_eq!(checker.push("now [[e4"), [text("now ")]);
+        assert_eq!(checker.push(" e5]"), []);
+        assert_eq!(
+            checker.push("]."),
+            [line("e4 e5", &["e4", "e5"], None), text(".")]
+        );
+        // An opening that is never closed does not block the rest for ever.
+        let long = format!("[[{}", "x".repeat(LONGEST_LINE));
+        assert_eq!(checker.push(&long), [text(&long)]);
     }
 
     #[test]

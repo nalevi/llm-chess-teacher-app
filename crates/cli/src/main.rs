@@ -1,4 +1,5 @@
-mod find_engine;
+mod ask;
+mod find_program;
 
 use std::{error::Error, path::PathBuf, process::ExitCode, time::Duration};
 
@@ -18,6 +19,8 @@ struct Cli {
 enum Commands {
     /// Show the engine's best lines for a position.
     Analyze(AnalyzeArgs),
+    /// Ask the coach about a position. Uses your Claude subscription.
+    Ask(ask::AskArgs),
     /// Show what can be read off the board without an engine.
     Facts(FactsArgs),
 }
@@ -46,6 +49,22 @@ impl PositionArgs {
 }
 
 #[derive(Args)]
+struct EngineArgs {
+    /// UCI engine to use. Default: an installed Stockfish.
+    #[arg(long, env = "COACH_ENGINE")]
+    engine: Option<PathBuf>,
+}
+
+impl EngineArgs {
+    async fn start(self) -> Result<Analyzer, Box<dyn Error>> {
+        let path = self.engine.or_else(find_program::stockfish).ok_or(
+            "no Stockfish found. Install it (macOS: brew install stockfish) or pass --engine <path>",
+        )?;
+        Ok(Analyzer::start(EngineConfig::new(path)).await?)
+    }
+}
+
+#[derive(Args)]
 struct FactsArgs {
     #[command(flatten)]
     position: PositionArgs,
@@ -64,9 +83,8 @@ struct AnalyzeArgs {
     /// Thinking time in seconds.
     #[arg(long, default_value_t = 2, value_parser = value_parser!(u64).range(1..=3600))]
     time: u64,
-    /// UCI engine to use. Default: an installed Stockfish.
-    #[arg(long, env = "COACH_ENGINE")]
-    engine: Option<PathBuf>,
+    #[command(flatten)]
+    engine: EngineArgs,
     /// Print the result as JSON.
     #[arg(long)]
     json: bool,
@@ -76,6 +94,7 @@ struct AnalyzeArgs {
 async fn main() -> ExitCode {
     let result = match Cli::parse().command {
         Commands::Analyze(args) => analyze(args).await,
+        Commands::Ask(args) => ask::ask(args).await,
         Commands::Facts(args) => facts(&args),
     };
     match result {
@@ -89,11 +108,7 @@ async fn main() -> ExitCode {
 
 async fn analyze(args: AnalyzeArgs) -> Result<(), Box<dyn Error>> {
     let position = args.position.position()?;
-    let path = args.engine.or_else(find_engine::find_engine).ok_or(
-        "no Stockfish found. Install it (macOS: brew install stockfish) or pass --engine <path>",
-    )?;
-
-    let analyzer = Analyzer::start(EngineConfig::new(path)).await?;
+    let analyzer = args.engine.start().await?;
     let result = analyzer
         .query(Query {
             position: position.clone(),
