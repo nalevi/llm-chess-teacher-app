@@ -25,9 +25,13 @@ Step 2 is in progress. Done: position facts (`GamePosition::facts`, shown by
 `coach facts`). They are static and never search ahead; "hanging" comes from
 playing out the captures on one square.
 
-Also done: `crates/coach` with the MCP tools, their server and the line checker.
-Nothing calls an LLM yet. `ToolServer::open` gives a token for one question; the
-tools find their position through it.
+Also done: `crates/coach` with the MCP tools, their server, the line checker, the
+Claude Code backend and the prompt (`prompt.rs`), used by `coach ask`.
+`ToolServer::open` gives a token for one question; the tools find their position
+through it. Tests use `crates/coach/fake-claude`, which checks its arguments.
+
+Left in step 2: the owner judges the answers on 12 varied positions. Do not
+change the prompt to suit your own judgement; ask.
 
 Verified:
 - Build and tests on macOS (locally and in CI), Linux and Windows (in CI).
@@ -38,18 +42,18 @@ Not verified yet:
 
 ## Next: step 2, coach in the terminal
 
-The rest goes into `crates/coach`, plus an `ask` command in the CLI.
+Lives in `crates/coach` and the `ask` command of the CLI.
 
 1. Done: position facts in `chess-core`: material, hanging pieces, pins, pawn
    structure, king safety, phase.
 2. Done: MCP server with rmcp over localhost HTTP. One token per question, tied to the
    position the question was asked about.
-3. Claude Code backend behind a trait. The flag combination in `ARCHITECTURE.md`
-   is untested; try it first. Do not use `--bare`, it ignores the subscription
-   login. Remove `ANTHROPIC_API_KEY` from the child's environment.
+3. Done: Claude Code backend behind a trait. Do not use `--bare`, it ignores the
+   subscription login. `ANTHROPIC_*` variables are removed from the child's
+   environment.
 4. Done: line checker. The LLM must write lines as `[[Nxe5 Nxe5 d4]]`, starting
    from the position asked about; the prompt has to say so.
-5. A fake `claude` program for tests, so CI needs no account.
+5. Done: a fake `claude` program for tests, so CI needs no account.
 6. Then judge the explanations on real positions before starting the UI.
 
 ## Rules

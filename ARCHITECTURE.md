@@ -157,10 +157,15 @@ claude -p
   --tools ""                      no built-in file or shell tools
   --allowedTools "mcp__chess"     only our chess tools
   --setting-sources ""            ignore the user's coding setup
-  --resume <session id>           from the second question on
+  --disable-slash-commands        no skills or commands
+  --max-turns 12                  limits rounds of tool calls
+  --no-session-persistence        leaves nothing on disk
 ```
 
-The exact flag combination still has to be tested in step 2. Details that matter:
+Tested with Claude Code 2.1.352 on 2026-12-27. For follow-up questions (step 4), `--resume <session id>` works in place of `--no-session-persistence`. Details that matter:
+
+- **Check the first message before trusting the rest.** It names the source of an API key, the state of our tool server and all available tools. Claude answers even if the tools are unreachable, only without facts, so the backend stops instead.
+- **Failed requests are labelled `"subtype": "success"`.** Only `is_error` tells the truth; the `error` field of the message before says what went wrong.
 
 - **Sign-in stays with Claude Code.** The user installs it and logs in there. Our app never offers a Claude login and never reads or stores its credentials.
 - **Remove `ANTHROPIC_API_KEY` from the child's environment**, so a stray key cannot cause API charges.

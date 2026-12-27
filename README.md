@@ -3,7 +3,8 @@
 A desktop chess analyzer with a built-in LLM coach. The engine judges the
 position, the coach explains it.
 
-**Status:** early. So far there is engine handling and a command-line tool. The
+**Status:** early. So far there is a command-line tool with engine analysis and a
+first version of the coach. The
 design and the build order are in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Try it
@@ -15,6 +16,15 @@ You need Rust 1.97 or newer (`rustup update`) and a UCI engine, for example
 cargo run -p cli -- analyze
 cargo run -p cli -- analyze --moves "1. e4 e5 2. Nf3 Nc6 3. Bb5" --lines 3 --time 5
 cargo run -p cli -- analyze --fen "6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1" --json
+```
+
+Ask the coach. This needs [Claude Code](https://code.claude.com/docs), installed
+(`brew install --cask claude-code`) and signed in with a Claude subscription
+(`claude auth login`). Questions count towards the limits of your plan.
+
+```sh
+cargo run -p cli -- ask "Why not take on e5?" --moves "1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Bxc6 dxc6"
+cargo run -p cli -- ask "What is my plan here?" --level beginner --fen "<FEN>"
 ```
 
 What can be read off the board without an engine, such as hanging pieces, pins
@@ -33,7 +43,7 @@ Stockfish is found automatically in the usual places. For another engine, pass
 |---|---|
 | `crates/chess-core` | Positions, moves, notation, position facts |
 | `crates/uci` | Engine process, protocol, analysis scheduling |
-| `crates/coach` | Chess tools for an LLM (MCP), checks on its answers |
+| `crates/coach` | Chess tools for an LLM (MCP), Claude Code backend, prompt, checks on answers |
 | `crates/cli` | The `coach` command-line tool |
 
 ```sh
