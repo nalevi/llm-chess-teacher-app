@@ -1,3 +1,4 @@
+use serde::Serialize;
 use shakmaty::{
     CastlingMode, Chess, Color, EnPassantMode, Move, Position,
     fen::Fen,
@@ -17,7 +18,8 @@ pub struct GamePosition {
     current: Chess,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum GameOver {
     Checkmate,
     Stalemate,
@@ -170,6 +172,10 @@ impl GamePosition {
             turn = !turn;
         }
         parts.join(" ")
+    }
+
+    pub(crate) fn chess(&self) -> &Chess {
+        &self.current
     }
 
     fn parse_move(&self, input: &str) -> Result<Move, MoveError> {
