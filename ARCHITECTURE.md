@@ -1,6 +1,6 @@
 # Architecture overview
 
-Status: **step 1 of 5 implemented** (engine handling and command-line tool), step 2 in progress · 2026-12-27
+Status: **steps 1 and 2 of 5 implemented** (engine handling, coach and command-line tool) · 2026-12-27
 
 A small desktop chess analyzer with a board, an evaluation bar, the engine's best lines, and a chat window where an LLM coach explains the current position. Any UCI engine can be plugged in. The coach gets its chess facts from the app through MCP tools.
 
