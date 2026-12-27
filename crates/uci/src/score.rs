@@ -5,7 +5,7 @@ use serde::Serialize;
 
 /// An engine evaluation.
 ///
-/// UCI reports scores from the side to move. [`Score::for_white`] converts
+/// UCI reports scores from the side to move. `Score::for_white` converts
 /// them once, when results are assembled; public results are always from
 /// White's point of view.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

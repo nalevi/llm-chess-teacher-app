@@ -62,7 +62,8 @@ pub fn comparison(mover: Color, best: &AnalysisLine, after: Score) -> Option<Str
     let (Score::Centipawns(best_cp), Score::Centipawns(cp)) = (best.score, after) else {
         return None;
     };
-    let loss = mover.fold_wb(1, -1) * (best_cp - cp);
+    // Saturating, because a broken engine may report any number.
+    let loss = mover.fold_wb(best_cp.saturating_sub(cp), cp.saturating_sub(best_cp));
     Some(match loss {
         ..=20 => "About as good as the engine's best move.".to_owned(),
         _ => format!(
@@ -86,7 +87,7 @@ pub fn side(color: Color) -> &'static str {
 }
 
 fn percent(permille: u32) -> u32 {
-    (permille + 5) / 10
+    permille.saturating_add(5) / 10
 }
 
 #[cfg(test)]
@@ -123,5 +124,15 @@ mod tests {
         // Slightly better than best only means the searches differ a little.
         assert!(text(Color::Black, 30, 10).starts_with("About as good"));
         assert_eq!(comparison(Color::White, &best(0), Score::Mate(2)), None);
+    }
+
+    #[test]
+    fn absurd_engine_numbers_do_no_harm() {
+        let text = |c, b, a| comparison(c, &best(b), Score::Centipawns(a)).unwrap();
+        assert!(text(Color::White, i32::MAX, i32::MIN).contains("worse for White"));
+        assert!(text(Color::Black, i32::MIN, i32::MAX).contains("worse for Black"));
+        assert!(text(Color::Black, i32::MAX, i32::MIN).starts_with("About as good"));
+        assert_eq!(percent(u32::MAX), u32::MAX / 10);
+        assert_eq!((percent(964), percent(965)), (96, 97));
     }
 }

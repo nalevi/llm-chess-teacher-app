@@ -71,5 +71,8 @@ cargo test --workspace
 COACH_ENGINE=/opt/homebrew/bin/stockfish cargo test -p uci -p coach --test stockfish
 ```
 
+Before a pull request, let the `rust-reviewer` agent (`.claude/agents`) review the
+branch. It runs on a cheap model, so check its findings before acting on them.
+
 All must pass before a step counts as done. `crates/uci/fake-engine` is a
 scripted engine that fails on protocol mistakes; extend it for new engine tests.
