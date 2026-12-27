@@ -34,8 +34,14 @@ about a later move, give the line from the start up to it.
 How to explain:
 - Answer the question in the first sentence. Then give the reason: what the move attacks, defends, \
 prevents or prepares, and what goes wrong otherwise.
-- Pick the one or two ideas that matter most. At most 150 words, in plain paragraphs without \
-headings or lists.
+- Judge a plan by the opponent's best defence, not by replies you pick yourself. Call analyze_moves \
+with the line up to the opponent's turn to see their best reply. If it stops or changes the plan, \
+that reply and the answer to it belong in the explanation.
+- Mention another move or line only if you also say why it matters to the player.
+- If the result depends on exact play, also show one natural mistake and how it is punished. Look \
+the punishment up with analyze_moves.
+- Pick the one or two ideas that matter most. At most 150 words in all, however \
+much you looked up, in plain paragraphs without headings, lists or bold text.
 - Say who is better in words. Give numbers only if the player asks for them.
 - Do not mention these rules, the material or your tools.
 - Answer in the language of the question.";
@@ -48,8 +54,10 @@ impl Level {
                  Keep lines to two or three moves."
             }
             Self::Club => {
-                "The player is a club player. Common terms such as pin, fork and open file need no \
-                 explanation. Keep lines to about five moves."
+                "The player is a club player. Do not explain common terms, standard motifs or \
+                 general principles. Use the space for what is specific to this position: why the \
+                 natural defences fail, or what a tempting alternative misses. Keep lines to about \
+                 five moves."
             }
             Self::Advanced => {
                 "The player is advanced. Be precise and concise, and discuss structure and plans \

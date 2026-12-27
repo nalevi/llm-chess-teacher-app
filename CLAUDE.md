@@ -21,17 +21,21 @@ the Claude Code backend (section 5) and the build order (section 12).
 Step 1 of 5 is done: `chess-core`, `uci` (engine process, scheduler, cache,
 restart) and the `coach analyze` command.
 
-Step 2 is in progress. Done: position facts (`GamePosition::facts`, shown by
-`coach facts`). They are static and never search ahead; "hanging" comes from
+Step 2 of 5 is done as well. Position facts (`GamePosition::facts`, shown by
+`coach facts`) are static and never search ahead; "hanging" comes from
 playing out the captures on one square.
 
-Also done: `crates/coach` with the MCP tools, their server, the line checker, the
+`crates/coach` has the MCP tools, their server, the line checker, the
 Claude Code backend and the prompt (`prompt.rs`), used by `coach ask`.
 `ToolServer::open` gives a token for one question; the tools find their position
 through it. Tests use `crates/coach/fake-claude`, which checks its arguments.
 
-Left in step 2: the owner judges the answers on 12 varied positions. Do not
-change the prompt to suit your own judgement; ask.
+The owner judged the answers on 12 varied positions: all correct except one
+partly. After three prompt changes they preferred the new answers. Do not change the
+prompt to suit your own judgement; let the owner compare old and new answers.
+Known weak spots: threats written as lines (marked unverified), and now and then
+a line that does not start from the position asked about but happens to be
+playable, which the line checker cannot notice.
 
 Verified:
 - Build and tests on macOS (locally and in CI), Linux and Windows (in CI).
@@ -40,7 +44,7 @@ Verified:
 Not verified yet:
 - A real engine on Windows. CI runs only the fake-engine tests there.
 
-## Next: step 2, coach in the terminal
+## Step 2, coach in the terminal (done)
 
 Lives in `crates/coach` and the `ask` command of the CLI.
 
@@ -54,7 +58,7 @@ Lives in `crates/coach` and the `ask` command of the CLI.
 4. Done: line checker. The LLM must write lines as `[[Nxe5 Nxe5 d4]]`, starting
    from the position asked about; the prompt has to say so.
 5. Done: a fake `claude` program for tests, so CI needs no account.
-6. Then judge the explanations on real positions before starting the UI.
+6. Done: the owner judged the explanations on real positions.
 
 ## Rules
 
