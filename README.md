@@ -21,6 +21,11 @@ npm --prefix ui install
 npm --prefix ui run app
 ```
 
+The arrow on the board is the engine's best move for the side to move. Click a
+move in the best lines to play the line up to there. The arrow keys walk
+through the game: ← and → by one move, ↑ to the start, ↓ to the end. Playing
+another move from an earlier position adds a variation.
+
 ### The command line
 
 ```sh
@@ -45,8 +50,9 @@ and pawn structure:
 cargo run -p cli -- facts --moves "1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. Bg5"
 ```
 
-Stockfish is found automatically in the usual places. For another engine, set
-`COACH_ENGINE`, or pass `--engine <path>` on the command line.
+Stockfish is found automatically in the usual places. For another engine, use
+the app's settings, set `COACH_ENGINE`, or pass `--engine <path>` on the command
+line.
 
 ## Develop
 

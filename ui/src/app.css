@@ -4,6 +4,7 @@
   --ink: light-dark(#1d1d1a, #ecebe6);
   --soft: light-dark(#66645d, #a9a79e);
   --line: light-dark(#dcd9d0, #3d3b36);
+  --hover: light-dark(#ebe7dc, #35332e);
   --problem: light-dark(#a3271b, #ff9a8c);
 }
 
@@ -37,4 +38,80 @@ button {
 button:focus-visible {
   outline: 3px solid #b58863;
   outline-offset: 2px;
+}
+
+p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.problem {
+  color: var(--problem);
+}
+
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--soft);
+  font-size: 13px;
+}
+
+input,
+select {
+  width: 100%;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+}
+
+select {
+  background: var(--bg);
+}
+
+input:focus-visible,
+select:focus-visible {
+  outline: 3px solid #b58863;
+  outline-offset: 1px;
+}
+
+dialog {
+  width: min(520px, calc(100vw - 40px));
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+dialog::backdrop {
+  background: rgb(20 20 18 / 0.5);
+}
+
+dialog form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+dialog h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+dialog .actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+}
+
+button.main {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
 }

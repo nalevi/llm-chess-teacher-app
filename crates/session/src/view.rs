@@ -1,5 +1,5 @@
-use chess_core::{BoardMove, Color, GameOver, GamePosition, GameTree, NodeId};
-use serde::Serialize;
+use chess_core::{BoardMove, Color, GameOver, GamePosition, GameTree, NodeId, TreeMove};
+use serde::{Deserialize, Serialize};
 use uci::Analysis;
 
 /// Everything the window shows.
@@ -11,19 +11,32 @@ pub struct View {
     pub analysis: Option<AnalysisView>,
     /// White's share of the evaluation bar, from 0 to 1. `None` while unknown.
     pub white_share: Option<f64>,
+    /// How many lines are wanted. There are fewer if there are fewer moves.
+    pub line_count: u32,
+}
+
+/// Names a position in one of the games of a session. A [`NodeId`] alone could
+/// mean a position in a game that has been replaced.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Place {
+    pub game: u64,
+    pub node: NodeId,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct GameView {
     /// Names the position shown. The window sends it along with a move.
-    pub node: NodeId,
+    pub at: Place,
     pub fen: String,
     /// `"white"` or `"black"`.
     pub turn: &'static str,
     pub check: bool,
     /// The squares of the move that led here.
     pub last_move: Option<[String; 2]>,
+    /// What can be played here.
     pub moves: Vec<BoardMove>,
+    /// The whole game with its variations, for the move list.
+    pub tree: Vec<TreeMove>,
     pub result: Option<GameResult>,
 }
 
@@ -55,12 +68,25 @@ pub struct AnalysisView {
 pub struct LineView {
     /// From White's point of view, for example `+0.35` or `#-3`.
     pub score: String,
-    /// With move numbers: `1... e5 2. Nf3`.
-    pub moves: String,
+    pub moves: Vec<LineMove>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct LineMove {
+    /// With its move number where one is needed: `1... e5`, `2. Nf3`, `Nc6`.
+    pub text: String,
+    /// For playing it.
+    pub uci: String,
 }
 
 impl View {
-    pub(crate) fn new(game: &GameTree, engine: &EngineView, analysis: Option<&Analysis>) -> Self {
+    pub(crate) fn new(
+        game_id: u64,
+        game: &GameTree,
+        engine: &EngineView,
+        analysis: Option<&Analysis>,
+        line_count: u32,
+    ) -> Self {
         let position = game.position();
         let result = result(position);
         let white_share = match result {
@@ -73,7 +99,10 @@ impl View {
         };
         Self {
             game: GameView {
-                node: game.current(),
+                at: Place {
+                    game: game_id,
+                    node: game.current(),
+                },
                 fen: position.fen(),
                 turn: match position.turn() {
                     Color::White => "white",
@@ -84,6 +113,7 @@ impl View {
                     .last_move()
                     .map(|(from, to)| [from.to_string(), to.to_string()]),
                 moves: position.board_moves(),
+                tree: game.moves(),
                 result,
             },
             engine: engine.clone(),
@@ -94,11 +124,20 @@ impl View {
                     .iter()
                     .map(|line| LineView {
                         score: line.score.to_string(),
-                        moves: position.number_line(&line.san),
+                        moves: position
+                            .numbered_moves(&line.san)
+                            .into_iter()
+                            .zip(&line.uci)
+                            .map(|(text, uci)| LineMove {
+                                text,
+                                uci: uci.clone(),
+                            })
+                            .collect(),
                     })
                     .collect(),
             }),
             white_share,
+            line_count,
         }
     }
 }

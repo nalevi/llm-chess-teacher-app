@@ -1,4 +1,4 @@
-import type { BoardMove, EngineView, GameView } from "./view";
+import type { BoardMove, EngineView, GameView, Step } from "./view";
 
 /** Legal moves in the form the board wants: from each square to others. */
 export function destinations(moves: BoardMove[]): Map<string, string[]> {
@@ -40,4 +40,18 @@ export function engineStatus(engine: EngineView): string {
     case "failed":
       return `No engine: ${engine.message}`;
   }
+}
+
+const STEPS: Record<string, Step> = {
+  ArrowUp: "start",
+  ArrowLeft: "back",
+  ArrowRight: "forward",
+  ArrowDown: "end",
+};
+
+/** Where a key leads in the game. Nowhere if it is meant for something else. */
+export function stepFor(event: KeyboardEvent): Step | undefined {
+  const { key, target, altKey, ctrlKey, metaKey, shiftKey } = event;
+  const typing = target instanceof Element && target.closest("input, select, textarea");
+  return typing || altKey || ctrlKey || metaKey || shiftKey ? undefined : STEPS[key];
 }

@@ -7,11 +7,11 @@ import Board from "./Board.svelte";
 import { boardProps } from "./board-props.svelte";
 import type { GameView } from "./view";
 
-const api = vi.hoisted(() => ({ set: vi.fn(), destroy: vi.fn() }));
+const api = vi.hoisted(() => ({ set: vi.fn(), selectSquare: vi.fn(), setAutoShapes: vi.fn(), destroy: vi.fn() }));
 vi.mock("@lichess-org/chessground", () => ({ Chessground: vi.fn(() => api) }));
 
 const game: GameView = {
-  node: 1,
+  at: { game: 0, node: 1 },
   fen: "8/4P3/8/8/8/k7/8/K7 w - - 0 1",
   turn: "white",
   check: false,
@@ -20,6 +20,7 @@ const game: GameView = {
     { from: "a1", to: "b1", promotion: false },
     { from: "e7", to: "e8", promotion: true },
   ],
+  tree: [],
   result: null,
 };
 
@@ -50,7 +51,7 @@ it("leaves the board alone until the position changes", () => {
   expect(Chessground).toHaveBeenCalledTimes(1);
   expect(api.set).not.toHaveBeenCalled();
 
-  props.game = { ...game, node: 2 };
+  props.game = { ...game, at: { game: 1, node: 1 } };
   flushSync();
   expect(api.set).toHaveBeenCalledTimes(1);
   props.orientation = "black";
@@ -59,9 +60,21 @@ it("leaves the board alone until the position changes", () => {
   expect(Chessground).toHaveBeenCalledTimes(1);
 });
 
+it("shows the best move as an arrow without touching the pieces", () => {
+  props.best = "e7e8q";
+  flushSync();
+  expect(api.setAutoShapes).toHaveBeenLastCalledWith([
+    { orig: "e7", dest: "e8", brush: "paleBlue" },
+  ]);
+  props.best = undefined;
+  flushSync();
+  expect(api.setAutoShapes).toHaveBeenLastCalledWith([]);
+  expect(api.set).not.toHaveBeenCalled();
+});
+
 it("sends a move, and takes it back if it was refused", async () => {
   move("a1", "b1");
-  expect(props.onplay).toHaveBeenCalledWith(1, "a1b1");
+  expect(props.onplay).toHaveBeenCalledWith(game.at, "a1b1");
   await Promise.resolve();
   expect(api.set).not.toHaveBeenCalled();
 
@@ -75,7 +88,7 @@ it("asks for a piece when a pawn promotes", () => {
   expect(props.onplay).not.toHaveBeenCalled();
   document.querySelector<HTMLButtonElement>("[aria-label=Knight]")!.click();
   flushSync();
-  expect(props.onplay).toHaveBeenCalledWith(1, "e7e8n");
+  expect(props.onplay).toHaveBeenCalledWith(game.at, "e7e8n");
   expect(document.querySelector("[role=dialog]")).toBeNull();
 });
 

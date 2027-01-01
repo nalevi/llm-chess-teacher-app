@@ -5,15 +5,17 @@
   import type { Key } from "@lichess-org/chessground/types";
   import { untrack } from "svelte";
   import { destinations, isPromotion } from "./moves";
-  import type { Color, GameView } from "./view";
+  import type { Color, GameView, Place } from "./view";
 
   interface Props {
     game: GameView;
     orientation: Color;
+    /** The engine's best move in UCI, shown as an arrow. */
+    best: string | undefined;
     /** Resolves to false if the move was refused. */
-    onplay: (at: number, uci: string) => Promise<boolean>;
+    onplay: (at: Place, uci: string) => Promise<boolean>;
   }
-  let { game, orientation, onplay }: Props = $props();
+  let { game, orientation, best, onplay }: Props = $props();
 
   const PIECES = [
     ["q", "queen", "Queen"],
@@ -24,9 +26,13 @@
 
   let board: Api | undefined;
   /** The move that waits for a choice of piece. */
-  let promoting = $state<{ node: number; squares: string } | null>(null);
+  let promoting = $state<{ at: Place; squares: string } | null>(null);
   // A choice for a position that is gone makes no sense.
-  let choosing = $derived(promoting?.node === game.node);
+  let choosing = $derived(promoting !== null && name(promoting.at) === name(game.at));
+
+  function name({ game, node }: Place): string {
+    return `${game}/${node}`;
+  }
 
   function config(): Config {
     return {
@@ -46,13 +52,13 @@
 
   function moved(from: string, to: string) {
     if (isPromotion(game.moves, from, to)) {
-      promoting = { node: game.node, squares: from + to };
+      promoting = { at: game.at, squares: from + to };
     } else {
-      void send(game.node, from + to);
+      void send(game.at, from + to);
     }
   }
 
-  async function send(at: number, uci: string) {
+  async function send(at: Place, uci: string) {
     promoting = null;
     // The board has already moved the piece; put it back if that was wrong.
     if (!(await onplay(at, uci))) board?.set(config());
@@ -76,10 +82,20 @@
   // Analysis arrives ten times a second. Only a new position or orientation may
   // touch the board, or a selected or dragged piece would be let go. Hence
   // `untrack`, here and above.
-  let shown = $derived(`${game.node} ${orientation}`);
+  let shown = $derived(`${name(game.at)} ${orientation}`);
   $effect(() => {
     void shown;
-    untrack(() => board?.set(config()));
+    untrack(() => {
+      // A piece selected in the position before means nothing now.
+      board?.selectSquare(null);
+      board?.set(config());
+    });
+  });
+
+  // On its own, because it changes while the position stays.
+  $effect(() => {
+    const arrow = best && { orig: best.slice(0, 2) as Key, dest: best.slice(2, 4) as Key };
+    board?.setAutoShapes(arrow ? [{ ...arrow, brush: "paleBlue" }] : []);
   });
 </script>
 
@@ -90,7 +106,7 @@
   {#if choosing}
     <div class="choice" role="dialog" aria-label="Promote the pawn to">
       {#each PIECES as [letter, role, name] (letter)}
-        <button onclick={() => promoting && send(promoting.node, promoting.squares + letter)} aria-label={name}>
+        <button onclick={() => promoting && send(promoting.at, promoting.squares + letter)} aria-label={name}>
           <span class="cg-wrap"><piece class="{role} {game.turn}"></piece></span>
         </button>
       {/each}
