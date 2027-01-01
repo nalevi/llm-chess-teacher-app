@@ -43,6 +43,7 @@ Verified:
 
 Not verified yet:
 - A real engine on Windows. CI runs only the fake-engine tests there.
+- The window on Windows and Linux. CI builds it, nobody has looked at it.
 
 ## Next: step 3, the desktop app
 
@@ -50,10 +51,17 @@ Three pull requests, each reviewed by the owner before the next one starts:
 
 1. Done: game tree in `chess-core` (`GameTree`) and legal moves by square for the
    board (`GamePosition::board_moves`).
-2. Window with board, evaluation bar and best lines (`src-tauri`, `ui`). Tauri 2;
-   needs Node.js 24. CI builds it on all three systems. A `NodeId` from the UI
-   may belong to a game that was just replaced; commands must refuse those.
-3. Move list with variations, arrow keys, FEN, settings, engine errors.
+2. Done: window with board, evaluation bar and best lines (`src-tauri`, `ui`).
+   Tauri 2; needs Node.js 24. CI builds it on all three systems.
+3. Move list with variations, arrow keys, FEN, settings, engine errors. A
+   `NodeId` from the UI may belong to a game that was just replaced; commands
+   must refuse those.
+
+`crates/session` holds the game and the live analysis without Tauri. It publishes
+one complete `View` after every change, so the window never mixes two positions;
+`ui/src/view.ts` mirrors its types by hand. The window only draws views and sends
+moves. Views arrive about ten times a second: the board may only be touched when
+the position or orientation changes, or a selected piece is let go.
 
 The coach's chat comes in step 4.
 
@@ -90,6 +98,10 @@ cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 COACH_ENGINE=/opt/homebrew/bin/stockfish cargo test -p uci -p coach --test stockfish
+npm --prefix ui run check
+npm --prefix ui test
+npm --prefix ui run app                                  # run the app
+npm --prefix ui run app:build -- --debug --no-bundle     # build it as CI does
 ```
 
 Before a pull request, let the `rust-reviewer` agent (`.claude/agents`) review the

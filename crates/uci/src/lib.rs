@@ -6,11 +6,13 @@
 
 mod analysis;
 mod engine;
+mod find_program;
 mod protocol;
 mod scheduler;
 mod score;
 
 pub use analysis::{Analysis, AnalysisLine};
 pub use engine::{EngineConfig, EngineError, EngineInfo};
+pub use find_program::find_program;
 pub use scheduler::{Analyzer, AnalyzerError, EngineStatus, LiveUpdate, Query};
 pub use score::{Score, Wdl};

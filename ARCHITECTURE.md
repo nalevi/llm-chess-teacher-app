@@ -275,6 +275,7 @@ crates/
   chess-core/   game tree, FEN/PGN, position facts
   uci/          engine process, protocol, scheduler
   coach/        MCP tools, LLM backends, prompts, line checker
+  session/      the open game and its live analysis, as one view for the window
   cli/          `coach` command-line tool
 src-tauri/      app shell: commands, events, settings, platform module
 ui/             Svelte frontend

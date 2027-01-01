@@ -27,6 +27,19 @@ impl Score {
     }
 }
 
+impl Score {
+    /// How much of an evaluation bar belongs to White, from 0 to 1, for a score
+    /// from White's point of view. Differences matter most near equality. The
+    /// constant is the one Lichess found by comparing scores with results.
+    pub fn white_share(self) -> f64 {
+        match self {
+            Score::Centipawns(cp) => 1.0 / (1.0 + (-0.003_682_08 * f64::from(cp)).exp()),
+            Score::Mate(n) if n > 0 => 1.0,
+            Score::Mate(_) => 0.0,
+        }
+    }
+}
+
 impl fmt::Display for Score {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match *self {
@@ -68,6 +81,17 @@ mod tests {
         assert_eq!(flip(Score::Centipawns(35)), Score::Centipawns(-35));
         assert_eq!(flip(Score::Mate(-2)), Score::Mate(2));
         assert_eq!(Score::Mate(3).for_white(Color::White), Score::Mate(3));
+    }
+
+    #[test]
+    fn evaluation_bar() {
+        let share = |s: Score| s.white_share();
+        assert!((share(Score::Centipawns(0)) - 0.5).abs() < 1e-9);
+        assert!(share(Score::Centipawns(100)) > 0.55);
+        let both = share(Score::Centipawns(250)) + share(Score::Centipawns(-250));
+        assert!((both - 1.0).abs() < 1e-9);
+        assert!(share(Score::Mate(5)) > share(Score::Centipawns(900)));
+        assert!(share(Score::Mate(-5)) < share(Score::Centipawns(-900)));
     }
 
     #[test]

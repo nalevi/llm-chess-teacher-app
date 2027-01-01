@@ -1,0 +1,40 @@
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#fbfaf7, #1f1e1b);
+  --ink: light-dark(#1d1d1a, #ecebe6);
+  --soft: light-dark(#66645d, #a9a79e);
+  --line: light-dark(#dcd9d0, #3d3b36);
+  --problem: light-dark(#a3271b, #ff9a8c);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px/1.45 system-ui, sans-serif;
+}
+
+button {
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+button:focus-visible {
+  outline: 3px solid #b58863;
+  outline-offset: 2px;
+}

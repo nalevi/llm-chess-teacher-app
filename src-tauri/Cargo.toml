@@ -1,0 +1,26 @@
+[package]
+name = "chess-teacher"
+description = "Desktop chess analyzer with an LLM coach"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+# Everything worth testing is in the `session` crate, which needs no window.
+[[bin]]
+name = "chess-teacher"
+path = "src/main.rs"
+test = false
+
+[dependencies]
+chess-core.workspace = true
+session.workspace = true
+tauri = { version = "2", features = [] }
+uci.workspace = true
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[lints]
+workspace = true

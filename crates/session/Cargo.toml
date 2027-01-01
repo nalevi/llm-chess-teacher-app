@@ -1,0 +1,28 @@
+[package]
+name = "session"
+description = "What the app window shows: the game and the live analysis"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+chess-core.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+uci.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+# The scripted engine again, because tests only see programs of their own crate.
+[[bin]]
+name = "session-fake-engine"
+path = "../uci/fake-engine/main.rs"
+test = false
+doc = false
+
+[lints]
+workspace = true
