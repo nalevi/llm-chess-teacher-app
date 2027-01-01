@@ -1,9 +1,6 @@
-//! Looks for installed programs, so that `--engine` and `--claude` are usually
-//! not needed.
-
 use std::path::PathBuf;
 
-/// Places that are often missing from `PATH`.
+/// Places that are often missing from `PATH`, above all in desktop apps.
 const USUAL_PLACES: &[&str] = &[
     "/opt/homebrew/bin",
     "/usr/local/bin",
@@ -11,15 +8,9 @@ const USUAL_PLACES: &[&str] = &[
     "/usr/bin",
 ];
 
-pub fn stockfish() -> Option<PathBuf> {
-    find("stockfish")
-}
-
-pub fn claude() -> Option<PathBuf> {
-    find("claude")
-}
-
-fn find(name: &str) -> Option<PathBuf> {
+/// Looks for an installed program such as `stockfish`, so that users rarely have
+/// to say where it is.
+pub fn find_program(name: &str) -> Option<PathBuf> {
     let file = format!("{name}{}", std::env::consts::EXE_SUFFIX);
     let path = std::env::var_os("PATH").unwrap_or_default();
     std::env::split_paths(&path)

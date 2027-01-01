@@ -8,8 +8,9 @@ use chess_core::GamePosition;
 use clap::{Args, ValueEnum};
 use coach::{ClaudeCode, Coach, CoachAnswer, CoachEvent, Level, Part, Problem, QuotedLine};
 use serde_json::Value;
+use uci::find_program;
 
-use crate::{EngineArgs, PositionArgs, find_program};
+use crate::{EngineArgs, PositionArgs};
 
 #[derive(Args)]
 pub struct AskArgs {
@@ -52,7 +53,7 @@ pub async fn ask(args: AskArgs) -> Result<(), Box<dyn Error>> {
         return Err("the question is empty".into());
     }
     let position = args.position.position()?;
-    let program = args.claude.or_else(find_program::claude).ok_or(
+    let program = args.claude.or_else(|| find_program("claude")).ok_or(
         "Claude Code not found. Install it (macOS: brew install --cask claude-code), run \
          `claude auth login`, or pass --claude <path>",
     )?;

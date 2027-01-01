@@ -1,2 +1,5 @@
 /target
+/src-tauri/gen
+node_modules
+/ui/dist
 .DS_Store

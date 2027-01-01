@@ -195,6 +195,19 @@ impl GamePosition {
         self.current.legal_moves().len()
     }
 
+    pub fn is_check(&self) -> bool {
+        self.current.is_check()
+    }
+
+    /// The squares of the last move in the history. For castling, those of the
+    /// king.
+    pub fn last_move(&self) -> Option<(Square, Square)> {
+        match *self.moves.last()? {
+            UciMove::Normal { from, to, .. } => Some((from, to)),
+            _ => None,
+        }
+    }
+
     /// Set when the side to move has no legal move.
     pub fn game_over(&self) -> Option<GameOver> {
         if self.current.is_checkmate() {
@@ -458,6 +471,13 @@ mod tests {
         // Not possible in check.
         assert!(after("e4 f6 d4 g5 Qh5").passed().is_none());
         assert!(after("e4 e5 Nf3 f6 Bc4 d6 Bf7").passed().is_none());
+    }
+
+    #[test]
+    fn knows_the_last_move() {
+        assert_eq!(GamePosition::new().last_move(), None);
+        let castled = after("e4 e5 Nf3 Nc6 Bc4 Bc5 O-O");
+        assert_eq!(castled.last_move(), Some((Square::E1, Square::G1)));
     }
 
     #[test]

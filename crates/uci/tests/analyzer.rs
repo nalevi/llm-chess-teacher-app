@@ -372,3 +372,19 @@ async fn shutdown_ends_the_engine_even_during_a_search() {
         Err(AnalyzerError::Closed)
     );
 }
+
+#[tokio::test]
+async fn shutdown_does_not_wait_for_a_restarting_engine() {
+    let setup = Setup::new("silent-restart");
+    let analyzer = setup.start().await;
+    analyzer.set_live(GamePosition::new(), 1);
+    let restarting = async {
+        while setup.log().matches("uci\n").count() < 2 {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    };
+    timeout(Duration::from_secs(10), restarting).await.unwrap();
+    timeout(Duration::from_secs(3), analyzer.shutdown())
+        .await
+        .expect("shutdown waited for the handshake");
+}

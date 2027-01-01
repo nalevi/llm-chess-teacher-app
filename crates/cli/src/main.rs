@@ -1,11 +1,10 @@
 mod ask;
-mod find_program;
 
 use std::{error::Error, path::PathBuf, process::ExitCode, time::Duration};
 
 use chess_core::GamePosition;
 use clap::{Args, Parser, Subcommand, value_parser};
-use uci::{Analysis, Analyzer, EngineConfig, Query};
+use uci::{Analysis, Analyzer, EngineConfig, Query, find_program};
 
 /// Chess coach, command-line version.
 #[derive(Parser)]
@@ -57,7 +56,7 @@ struct EngineArgs {
 
 impl EngineArgs {
     async fn start(self) -> Result<Analyzer, Box<dyn Error>> {
-        let path = self.engine.or_else(find_program::stockfish).ok_or(
+        let path = self.engine.or_else(|| find_program("stockfish")).ok_or(
             "no Stockfish found. Install it (macOS: brew install stockfish) or pass --engine <path>",
         )?;
         Ok(Analyzer::start(EngineConfig::new(path)).await?)

@@ -3,14 +3,25 @@
 A desktop chess analyzer with a built-in LLM coach. The engine judges the
 position, the coach explains it.
 
-**Status:** early. So far there is a command-line tool with engine analysis and a
-first version of the coach. The
-design and the build order are in [ARCHITECTURE.md](ARCHITECTURE.md).
+**Status:** early. There is a first window with a board and live engine analysis,
+and a command-line tool with a first version of the coach. The design and the build order are in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Try it
 
 You need Rust 1.97 or newer (`rustup update`) and a UCI engine, for example
 `brew install stockfish`.
+
+### The app
+
+It also needs [Node.js](https://nodejs.org) 24 or newer, and on Linux the
+[libraries for Tauri](https://v2.tauri.app/start/prerequisites/#linux).
+
+```sh
+npm --prefix ui install
+npm --prefix ui run app
+```
+
+### The command line
 
 ```sh
 cargo run -p cli -- analyze
@@ -34,8 +45,8 @@ and pawn structure:
 cargo run -p cli -- facts --moves "1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. Bg5"
 ```
 
-Stockfish is found automatically in the usual places. For another engine, pass
-`--engine <path>` or set `COACH_ENGINE`.
+Stockfish is found automatically in the usual places. For another engine, set
+`COACH_ENGINE`, or pass `--engine <path>` on the command line.
 
 ## Develop
 
@@ -44,7 +55,10 @@ Stockfish is found automatically in the usual places. For another engine, pass
 | `crates/chess-core` | Positions, moves, notation, position facts |
 | `crates/uci` | Engine process, protocol, analysis scheduling |
 | `crates/coach` | Chess tools for an LLM (MCP), Claude Code backend, prompt, checks on answers |
+| `crates/session` | The open game with its live analysis, as the window shows it |
 | `crates/cli` | The `coach` command-line tool |
+| `src-tauri` | The desktop app: window, commands, events |
+| `ui` | What the window shows (Svelte, chessground) |
 
 ```sh
 cargo test --workspace
@@ -52,6 +66,11 @@ COACH_ENGINE=/opt/homebrew/bin/stockfish cargo test -p uci -p coach --test stock
 ```
 
 The first command needs no engine; it uses a scripted fake one.
+
+```sh
+npm --prefix ui run check
+npm --prefix ui test
+```
 
 ## License
 

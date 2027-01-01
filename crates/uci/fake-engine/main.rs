@@ -13,6 +13,8 @@
 //! | `ignore-stop` | Never answers `stop` |
 //! | `crash-once` | Exits during the first search ever, using the log to remember |
 //! | `crash-always` | Exits during every search |
+//! | `silent` | Never answers the handshake |
+//! | `silent-restart` | Like `crash-once`, but never answers the handshake again |
 //! | `not-uci` | Prints text and ignores the handshake |
 
 use std::{
@@ -59,6 +61,7 @@ fn main() {
         fake.log(&command);
         let words: Vec<&str> = command.split_whitespace().collect();
         match words[0] {
+            "uci" if fake.is_silent() => {}
             "uci" => fake.introduce(),
             "isready" => println!("readyok"),
             "setoption" => {
@@ -75,6 +78,15 @@ fn main() {
 }
 
 impl Fake {
+    fn is_silent(&self) -> bool {
+        let searched = || {
+            std::fs::read_to_string(&self.log_path)
+                .unwrap()
+                .contains("go ")
+        };
+        self.mode == "silent" || (self.mode == "silent-restart" && searched())
+    }
+
     fn introduce(&self) {
         println!("id name Fake Engine");
         println!("id author Tests");
@@ -113,7 +125,8 @@ impl Fake {
         for depth in 1.. {
             self.report(depth);
             if depth == 3
-                && (self.mode == "crash-always" || (self.mode == "crash-once" && first_search))
+                && (self.mode == "crash-always"
+                    || (first_search && matches!(&*self.mode, "crash-once" | "silent-restart")))
             {
                 println!("info string CRITICAL ERROR: scripted crash");
                 std::process::exit(3);
