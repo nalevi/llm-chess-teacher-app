@@ -5,6 +5,7 @@
 
 use std::{
     collections::VecDeque,
+    pin::pin,
     sync::{
         Arc,
         atomic::{AtomicU64, Ordering},
@@ -352,7 +353,19 @@ impl Worker {
     }
 
     async fn start_engine(&mut self) {
-        match Engine::start(&self.config).await {
+        let config = self.config.clone();
+        let mut start = pin!(Engine::start(&config));
+        // A start can take long. Shutting down must not wait for it.
+        let result = loop {
+            tokio::select! {
+                result = &mut start => break result,
+                command = self.commands.recv() => self.accept(command),
+            }
+            if self.closing {
+                return;
+            }
+        };
+        match result {
             Ok(engine) => {
                 self.engine = Some(engine);
                 self.status_tx.send_replace(EngineStatus::Ready);

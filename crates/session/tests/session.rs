@@ -138,3 +138,38 @@ async fn engine_problems_are_shown() {
     play(&session, "e2e4");
     session.shutdown().await;
 }
+
+#[tokio::test]
+async fn shutdown_ends_an_engine_that_is_still_starting() {
+    for mode in ["normal", "silent"] {
+        let session = Session::new();
+        let starting = tokio::spawn({
+            let session = session.clone();
+            let config = engine(mode, &format!("starting-{mode}"));
+            async move { session.start_engine(config).await }
+        });
+        tokio::task::yield_now().await;
+        timeout(Duration::from_secs(3), session.shutdown())
+            .await
+            .expect("shutdown waited for the handshake");
+        timeout(Duration::from_secs(3), starting)
+            .await
+            .expect("the engine still starts")
+            .unwrap();
+        assert_eq!(session.views().borrow().engine, EngineView::Starting);
+    }
+}
+
+#[tokio::test]
+async fn a_dropped_session_ends_by_itself() {
+    let session = Session::new();
+    let mut views = session.views();
+    session.start_engine(engine("normal", "dropped")).await;
+    wait(&mut views, |v| v.analysis.is_some()).await;
+    drop(session);
+    timeout(Duration::from_secs(5), async {
+        while views.changed().await.is_ok() {}
+    })
+    .await
+    .expect("the session still runs");
+}

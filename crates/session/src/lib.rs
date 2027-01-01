@@ -6,7 +6,7 @@
 
 mod view;
 
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
 use chess_core::{GameTree, MoveError, NodeId};
 use thiserror::Error;
@@ -27,6 +27,9 @@ pub struct Session {
 struct Shared {
     state: Mutex<State>,
     views: watch::Sender<View>,
+    closing: watch::Sender<bool>,
+    /// Held while the engine starts, so that a shutdown can wait for the end of it.
+    starting: tokio::sync::Mutex<()>,
 }
 
 struct State {
@@ -62,6 +65,8 @@ impl Session {
             shared: Arc::new(Shared {
                 state: Mutex::new(state),
                 views,
+                closing: watch::Sender::new(false),
+                starting: tokio::sync::Mutex::new(()),
             }),
         }
     }
@@ -86,7 +91,14 @@ impl Session {
     /// Starts the engine and analyses the current position from then on.
     /// Problems show up in the view. Call this once.
     pub async fn start_engine(&self, config: EngineConfig) {
-        let analyzer = match Analyzer::start(config).await {
+        let _starting = self.shared.starting.lock().await;
+        let mut closing = self.shared.closing.subscribe();
+        let started = tokio::select! {
+            biased;
+            _ = closing.wait_for(|closing| *closing) => return,
+            started = Analyzer::start(config) => started,
+        };
+        let analyzer = match started {
             Ok(analyzer) => analyzer,
             Err(error) => return self.engine_unavailable(error.to_string()),
         };
@@ -99,7 +111,7 @@ impl Session {
             state.analyzer = Some(analyzer);
             state.analyse();
         });
-        tokio::spawn(self.clone().follow(live, status));
+        tokio::spawn(Self::follow(Arc::downgrade(&self.shared), live, status));
     }
 
     /// Shows why there is no engine. The board works without one.
@@ -107,17 +119,21 @@ impl Session {
         self.change(|state| state.engine = EngineView::Failed { message });
     }
 
-    /// Ends the engine process and waits until it is gone.
+    /// Ends the engine process and waits until it is gone. No engine can be
+    /// started afterwards.
     pub async fn shutdown(&self) {
+        self.shared.closing.send_replace(true);
+        let _starting = self.shared.starting.lock().await;
         let analyzer = self.state().analyzer.take();
         if let Some(analyzer) = analyzer {
             analyzer.shutdown().await;
         }
     }
 
-    /// Takes over what the engine reports, until it is shut down.
+    /// Takes over what the engine reports, until it is shut down. Does not keep
+    /// the session alive, because the session keeps the engine alive.
     async fn follow(
-        self,
+        shared: Weak<Shared>,
         mut live: watch::Receiver<LiveUpdate>,
         mut status: watch::Receiver<EngineStatus>,
     ) {
@@ -131,7 +147,10 @@ impl Session {
             }
             let update = live.borrow_and_update().clone();
             let status = status.borrow_and_update().clone();
-            self.change(|state| state.report(update, status));
+            let Some(shared) = shared.upgrade() else {
+                return;
+            };
+            Self { shared }.change(|state| state.report(update, status));
         }
     }
 
