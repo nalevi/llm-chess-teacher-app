@@ -6,9 +6,11 @@
 
 mod facts;
 mod position;
+mod tree;
 
 pub use facts::{
     Hanging, KingFacts, Material, PawnFacts, Phase, PieceAt, PieceCounts, Pin, PositionFacts, Sides,
 };
-pub use position::{FenError, GameOver, GamePosition, MoveError, split_moves};
+pub use position::{BoardMove, FenError, GameOver, GamePosition, MoveError, split_moves};
 pub use shakmaty::{Color, Role, Square};
+pub use tree::{GameTree, NodeId, TreeMove};

@@ -411,11 +411,11 @@ fn role_name(role: Role) -> &'static str {
     }
 }
 
-fn color<S: Serializer>(side: &Color, serializer: S) -> Result<S::Ok, S::Error> {
+pub(crate) fn color<S: Serializer>(side: &Color, serializer: S) -> Result<S::Ok, S::Error> {
     serializer.serialize_str(side_name(*side))
 }
 
-fn square<S: Serializer>(square: &Square, serializer: S) -> Result<S::Ok, S::Error> {
+pub(crate) fn square<S: Serializer>(square: &Square, serializer: S) -> Result<S::Ok, S::Error> {
     serializer.collect_str(square)
 }
 
