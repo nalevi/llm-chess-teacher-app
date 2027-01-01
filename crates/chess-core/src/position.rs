@@ -253,6 +253,11 @@ impl GamePosition {
 
     /// Adds move numbers to a SAN line starting here: `12... Nf6 13. Bg5`.
     pub fn number_line<S: AsRef<str>>(&self, sans: &[S]) -> String {
+        self.numbered_moves(sans).join(" ")
+    }
+
+    /// The same as [`Self::number_line`], move by move.
+    pub fn numbered_moves<S: AsRef<str>>(&self, sans: &[S]) -> Vec<String> {
         let mut number = self.move_number();
         let mut turn = self.turn();
         let mut parts = Vec::with_capacity(sans.len());
@@ -268,7 +273,7 @@ impl GamePosition {
             }
             turn = !turn;
         }
-        parts.join(" ")
+        parts
     }
 
     pub(crate) fn chess(&self) -> &Chess {

@@ -9,12 +9,13 @@ const moves = [
 ];
 
 const game: GameView = {
-  node: 0,
+  at: { game: 0, node: 0 },
   fen: "",
   turn: "black",
   check: false,
   last_move: null,
   moves,
+  tree: [],
   result: null,
 };
 
