@@ -7,7 +7,7 @@ import Board from "./Board.svelte";
 import { boardProps } from "./board-props.svelte";
 import type { GameView } from "./view";
 
-const api = vi.hoisted(() => ({ set: vi.fn(), selectSquare: vi.fn(), destroy: vi.fn() }));
+const api = vi.hoisted(() => ({ set: vi.fn(), selectSquare: vi.fn(), setAutoShapes: vi.fn(), destroy: vi.fn() }));
 vi.mock("@lichess-org/chessground", () => ({ Chessground: vi.fn(() => api) }));
 
 const game: GameView = {
@@ -58,6 +58,18 @@ it("leaves the board alone until the position changes", () => {
   flushSync();
   expect(api.set).toHaveBeenCalledTimes(2);
   expect(Chessground).toHaveBeenCalledTimes(1);
+});
+
+it("shows the best move as an arrow without touching the pieces", () => {
+  props.best = "e7e8q";
+  flushSync();
+  expect(api.setAutoShapes).toHaveBeenLastCalledWith([
+    { orig: "e7", dest: "e8", brush: "paleBlue" },
+  ]);
+  props.best = undefined;
+  flushSync();
+  expect(api.setAutoShapes).toHaveBeenLastCalledWith([]);
+  expect(api.set).not.toHaveBeenCalled();
 });
 
 it("sends a move, and takes it back if it was refused", async () => {

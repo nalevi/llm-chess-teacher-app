@@ -74,7 +74,12 @@
   <main>
     <div class="play">
       <EvalBar share={share} score={view.analysis?.lines[0]?.score ?? ""} {orientation} />
-      <Board {game} {orientation} onplay={play} />
+      <Board
+        {game}
+        {orientation}
+        best={view.analysis?.lines[0]?.moves[0]?.uci}
+        onplay={play}
+      />
     </div>
     <aside>
       <div class="row">

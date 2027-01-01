@@ -7,7 +7,7 @@ import App from "./App.svelte";
 import type { View } from "./view";
 
 vi.mock("@lichess-org/chessground", () => ({
-  Chessground: () => ({ set() {}, selectSquare() {}, destroy() {} }),
+  Chessground: () => ({ set() {}, selectSquare() {}, setAutoShapes() {}, destroy() {} }),
 }));
 
 const at = { game: 3, node: 1 };

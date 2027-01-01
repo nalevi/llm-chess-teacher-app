@@ -10,10 +10,12 @@
   interface Props {
     game: GameView;
     orientation: Color;
+    /** The engine's best move in UCI, shown as an arrow. */
+    best: string | undefined;
     /** Resolves to false if the move was refused. */
     onplay: (at: Place, uci: string) => Promise<boolean>;
   }
-  let { game, orientation, onplay }: Props = $props();
+  let { game, orientation, best, onplay }: Props = $props();
 
   const PIECES = [
     ["q", "queen", "Queen"],
@@ -88,6 +90,12 @@
       board?.selectSquare(null);
       board?.set(config());
     });
+  });
+
+  // On its own, because it changes while the position stays.
+  $effect(() => {
+    const arrow = best && { orig: best.slice(0, 2) as Key, dest: best.slice(2, 4) as Key };
+    board?.setAutoShapes(arrow ? [{ ...arrow, brush: "paleBlue" }] : []);
   });
 </script>
 

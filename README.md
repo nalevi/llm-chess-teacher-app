@@ -21,7 +21,8 @@ npm --prefix ui install
 npm --prefix ui run app
 ```
 
-Click a move in the best lines to play the line up to there. The arrow keys walk
+The arrow on the board is the engine's best move for the side to move. Click a
+move in the best lines to play the line up to there. The arrow keys walk
 through the game: ← and → by one move, ↑ to the start, ↓ to the end. Playing
 another move from an earlier position adds a variation.
 
