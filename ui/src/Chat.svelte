@@ -34,7 +34,8 @@
   $effect(() => {
     void chat;
     if (!following || hidden) return;
-    // Down to the end, but the last question stays in sight.
+    // A short answer is shown whole. A longer one stops at its question, so that
+    // the player can read from the beginning while the rest arrives.
     const question = list.querySelector("article:last-of-type");
     if (!question) return;
     const top = question.getBoundingClientRect().top - list.getBoundingClientRect().top;
@@ -60,7 +61,9 @@
 
   function onkeydown(event: KeyboardEvent) {
     // While a character is being composed, Enter belongs to the input method.
-    if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+    // WebKit reports the end of that too early, but marks the key with 229.
+    const composing = event.isComposing || event.keyCode === 229;
+    if (event.key === "Enter" && !event.shiftKey && !composing) {
       event.preventDefault();
       void ask();
     }
@@ -91,10 +94,12 @@
         >
         <p class="question">{entry.question}</p>
         {#if entry.answer.length > 0}
-          <!-- Line breaks are shown, so there must be none between the parts. -->
+          <!-- Line breaks are shown, so there must be none between the parts.
+               Tab stops once per line, at the move that plays all of it; the arrow
+               keys then walk through it. -->
           <p class="answer">{#each entry.answer as part, i (i)}{#if part.kind === "text"}{part.text}{:else if part.kind === "line"}<span class="line"
                 >{#each part.moves as move, j (j)}{j ? " " : ""}<button
-                    tabindex={j === 0 ? 0 : -1}
+                    tabindex={j === part.moves.length - 1 ? 0 : -1}
                     class={{ repeated: j < repeated[i]! }}
                     onclick={() => onplay(entry.at, part.moves.slice(0, j + 1).map((m) => m.uci))}
                     >{move.text.replace(" ", "\u00a0")}</button

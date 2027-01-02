@@ -203,6 +203,10 @@ function type(question: string): HTMLTextAreaElement {
 
 it("asks about the position on the board", async () => {
   const field = type("Why?");
+  for (const other of [{ shiftKey: true }, { isComposing: true }, { keyCode: 229 }]) {
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, ...other }));
+  }
+  expect(answer.mock.calls.some(([command]) => command === "ask")).toBe(false);
   press("Enter", field);
   expect(answer).toHaveBeenCalledWith("ask", { at, question: "Why?" });
   await vi.waitFor(() => expect(field.value).toBe(""));
@@ -236,6 +240,7 @@ it("plays the lines of an answer from the position asked about", async () => {
   await showChat(entry);
   const text = document.querySelector(".answer")!.textContent!.replace("\u00a0", " ");
   expect(text).toBe("Play 1. d4 d5, not Ke2 (Ke2 cannot be played)");
+  expect(button("d5").tabIndex).toBe(0);
   button("d5").click();
   expect(answer).toHaveBeenCalledWith("play_from", { from: entry.at, moves: ["d2d4", "d7d5"] });
   button("At the start").click();
