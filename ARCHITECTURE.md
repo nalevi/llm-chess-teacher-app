@@ -132,7 +132,7 @@ Principles:
 
 **Transport.** The app serves the tools over Streamable HTTP on `127.0.0.1`, on a random free port. Each question gets its own short-lived token, which also tells the server which pinned position the tools should answer for. Requests without a valid token, or with an unexpected `Origin` or `Host` header, are rejected.
 
-Step 2 builds all of these except `get_game_review` (step 5) and `show_on_board` (step 4). Opening names are not included yet.
+Step 2 builds all of these except `get_game_review` (step 8) and `show_on_board` (step 4). Opening names are not included yet.
 
 Access for other MCP clients, such as Claude Desktop, is a later option and off by default.
 
@@ -162,7 +162,7 @@ claude -p
   --no-session-persistence        leaves nothing on disk
 ```
 
-Tested with Claude Code 2.1.352 on 2026-12-27. For follow-up questions (step 4), `--resume <session id>` works in place of `--no-session-persistence`. Details that matter:
+Tested with Claude Code 2.1.352 on 2026-12-27. For follow-up questions, the last three answered questions are sent along as text, each with its position. `--resume <session id>` would also work, but only with this backend, and it stores conversations on disk. Details that matter:
 
 - **Check the first message before trusting the rest.** It names the source of an API key, the state of our tool server and all available tools. Claude answers even if the tools are unreachable, only without facts, so the backend stops instead.
 - **Failed requests are labelled `"subtype": "success"`.** Only `is_error` tells the truth; the `error` field of the message before says what went wrong.
@@ -275,7 +275,7 @@ crates/
   chess-core/   game tree, FEN/PGN, position facts
   uci/          engine process, protocol, scheduler
   coach/        MCP tools, LLM backends, prompts, line checker
-  session/      the open game and its live analysis, as one view for the window
+  session/      the open game, its live analysis and the conversation with the coach
   cli/          `coach` command-line tool
 src-tauri/      app shell: commands, events, settings, platform module
 ui/             Svelte frontend
@@ -292,7 +292,10 @@ The `crates/` do not depend on Tauri, so they can be tested from the command lin
 | 2 | MCP tools and Claude Code backend, used from the same CLI | **Explanations are actually useful** |
 | 3 | Tauri app: board, bar, best lines, move list | Usable analyzer |
 | 4 | Chat window, clickable lines, arrows | The full idea, v1 |
-| 5 | API key and local backends, PGN import, game review | Extensions |
+| 5 | Open and save games as PGN, with variations | Games outlive the app |
+| 6 | Settings window for the engine's own options, such as threads and memory | Any engine can be tuned |
+| 7 | Board themes: colours and piece sets | The app gets its own look |
+| 8 | API key and local backends, game review | Extensions |
 
 Coaching quality comes before the UI because it is the least certain part.
 

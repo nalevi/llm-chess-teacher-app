@@ -4,17 +4,21 @@
 //! complete [`View`]. The window only draws the latest one, so it can never mix
 //! the analysis of one position with the board of another.
 
+mod chat;
 mod settings;
 mod view;
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
-use chess_core::{FenError, GamePosition, GameTree, MoveError};
+use chess_core::{Color, FenError, GamePosition, GameTree, MoveError, TreeMove};
+use coach::{Backend, Level};
 use serde::Deserialize;
 use thiserror::Error;
 use tokio::sync::watch;
 use uci::{Analysis, Analyzer, EngineConfig, EngineStatus, LiveUpdate};
 
+pub use chat::{AskError, ChatView, EntryState, EntryView, LookUp, PartView};
+use chat::{Chat, Job};
 pub use settings::{MAX_LINES, Settings, SettingsFile};
 pub use view::{AnalysisView, EngineView, GameResult, GameView, LineMove, LineView, Place, View};
 
@@ -27,6 +31,8 @@ pub struct Session {
 struct Shared {
     state: Mutex<State>,
     views: watch::Sender<View>,
+    /// Apart from `views`, because both change often but rarely together.
+    chats: watch::Sender<ChatView>,
     /// Counts the engines asked for. `None` once the session is shut down.
     wanted: watch::Sender<Option<u64>>,
     /// Held while an engine is replaced, so that there is never more than one.
@@ -46,6 +52,10 @@ struct State {
     /// is nothing to analyse.
     live_id: Option<u64>,
     analysis: Option<Arc<Analysis>>,
+    chat: Chat,
+    /// `Err` says why there is none.
+    coach: Result<Arc<dyn Backend>, String>,
+    level: Level,
 }
 
 /// A way through the game.
@@ -79,12 +89,16 @@ impl Session {
             engine_number: 0,
             live_id: None,
             analysis: None,
+            chat: Chat::default(),
+            coach: Err("there is no coach yet".to_owned()),
+            level: Level::default(),
         };
         let (views, _) = watch::channel(state.view());
         Self {
             shared: Arc::new(Shared {
                 state: Mutex::new(state),
                 views,
+                chats: watch::Sender::new(ChatView::default()),
                 wanted: watch::Sender::new(Some(0)),
                 replacing: tokio::sync::Mutex::new(()),
             }),
@@ -96,6 +110,11 @@ impl Session {
         self.shared.views.subscribe()
     }
 
+    /// Always holds the latest conversation.
+    pub fn chats(&self) -> watch::Receiver<ChatView> {
+        self.shared.chats.subscribe()
+    }
+
     /// Plays moves in UCI or SAN, all of them or none. `at` is the position the
     /// player saw.
     pub fn play<S: AsRef<str>>(&self, at: Place, moves: &[S]) -> Result<(), PlayError> {
@@ -103,16 +122,14 @@ impl Session {
             if state.place() != at {
                 return Err(PlayError::Outdated);
             }
-            let mut trial = state.game.position().clone();
-            for m in moves {
-                trial.play(m.as_ref())?;
-            }
-            for m in moves {
-                state.game.play(m.as_ref())?;
-            }
-            state.moved(at);
-            Ok(())
+            state.play_from(at, moves)
         })
+    }
+
+    /// The same from any position of the game shown, for lines that start at an
+    /// earlier question.
+    pub fn play_from<S: AsRef<str>>(&self, from: Place, moves: &[S]) -> Result<(), PlayError> {
+        self.change(|state| state.play_from(from, moves))
     }
 
     /// Goes to a position of the game shown.
@@ -141,7 +158,7 @@ impl Session {
     }
 
     /// Replaces the game by a new one, from a position in FEN or from the usual
-    /// start if the text is empty.
+    /// start if the text is empty. The conversation ends with its game.
     pub fn new_game(&self, fen: &str) -> Result<(), FenError> {
         let start = match fen.trim() {
             "" => GamePosition::new(),
@@ -151,9 +168,52 @@ impl Session {
             let from = state.place();
             state.game = GameTree::new(&start);
             state.game_id += 1;
+            state.chat.clear();
             state.moved(from);
         });
         Ok(())
+    }
+
+    /// Who answers questions from now on. `Err` says why nobody does.
+    pub fn set_coach(&self, coach: Result<Arc<dyn Backend>, String>, level: Level) {
+        self.change(|state| {
+            state.coach = coach;
+            state.level = level;
+        });
+    }
+
+    /// Asks the coach about the position the player sees. The answer appears in
+    /// [`Self::chats`]. Must be called inside a Tokio runtime.
+    pub fn ask(&self, at: Place, question: &str) -> Result<(), AskError> {
+        let question = chat::tidy(question)?;
+        self.change(|state| {
+            if state.chat.is_busy() {
+                return Err(AskError::Busy);
+            }
+            if state.place() != at {
+                return Err(AskError::Outdated);
+            }
+            let position = state.game.position().clone();
+            let job = Job {
+                backend: state.coach.clone().map_err(AskError::NoCoach)?,
+                level: state.level,
+                analyzer: state.analyzer.clone().ok_or(AskError::NoEngine)?,
+                position: position.clone(),
+                earlier: state.chat.earlier(),
+                question: question.to_owned(),
+            };
+            let after = state.last_move();
+            let shared = Arc::downgrade(&self.shared);
+            state.chat.begin(at, after, position, question, |id, stop| {
+                tokio::spawn(job.run(shared, id, stop))
+            });
+            Ok(())
+        })
+    }
+
+    /// Stops the coach's answer, if there is one.
+    pub fn stop_answer(&self) {
+        self.change(|state| state.chat.stop(EntryState::Stopped));
     }
 
     /// How many alternative moves the engine shows.
@@ -185,6 +245,10 @@ impl Session {
             return;
         }
         let old = self.change(|state| {
+            // The coach's tools use the old engine.
+            state.chat.stop(EntryState::Failed {
+                message: "the engine was replaced, ask again".to_owned(),
+            });
             state.engine = EngineView::Starting;
             state.engine_number = number;
             state.live_id = None;
@@ -221,9 +285,18 @@ impl Session {
         tokio::spawn(Self::follow(shared, number, live, status));
     }
 
-    /// Ends the engine process and waits until it is gone. No engine can be
+    /// Ends the coach's answers and the engine, and waits until their processes
+    /// are gone. No engine or answer can be
     /// started afterwards.
     pub async fn shutdown(&self) {
+        let answers = self.change(|state| {
+            state.coach = Err("the session has ended".to_owned());
+            state.chat.stop(EntryState::Stopped);
+            state.chat.take_ending()
+        });
+        for answer in answers {
+            let _ = answer.await;
+        }
         self.shared.wanted.send_replace(None);
         let _replacing = self.shared.replacing.lock().await;
         let analyzer = self.state().analyzer.take();
@@ -281,6 +354,9 @@ impl Session {
             *last = view;
             modified
         });
+        if let Some(chat) = state.chat.news() {
+            self.shared.chats.send_replace(chat);
+        }
         result
     }
 }
@@ -297,6 +373,31 @@ impl State {
             game: self.game_id,
             node: self.game.current(),
         }
+    }
+
+    /// The move that led to the current position, `12... Nf6`.
+    fn last_move(&self) -> Option<String> {
+        let current = self.game.current();
+        let TreeMove {
+            number, side, san, ..
+        } = self.game.moves().into_iter().find(|m| m.id == current)?;
+        let dots = if side == Color::White { "." } else { "..." };
+        Some(format!("{number}{dots} {san}"))
+    }
+
+    /// Plays all moves or changes nothing.
+    fn play_from<S: AsRef<str>>(&mut self, from: Place, moves: &[S]) -> Result<(), PlayError> {
+        let mut game = self.game.clone();
+        if from.game != self.game_id || !game.go_to(from.node) {
+            return Err(PlayError::Outdated);
+        }
+        for m in moves {
+            game.play(m.as_ref())?;
+        }
+        let before = self.place();
+        self.game = game;
+        self.moved(before);
+        Ok(())
     }
 
     /// To be called after every change of place.

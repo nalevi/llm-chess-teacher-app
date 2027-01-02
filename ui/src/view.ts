@@ -29,6 +29,8 @@ export type Step = "start" | "back" | "forward" | "end";
 export interface Settings {
   engine: string | null;
   lines: number;
+  claude: string | null;
+  level: "beginner" | "club" | "advanced";
 }
 
 export type GameResult = "white_wins" | "black_wins" | "stalemate";

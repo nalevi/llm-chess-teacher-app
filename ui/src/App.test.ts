@@ -50,7 +50,7 @@ beforeEach(async () => {
   };
   answer = vi.fn((command) => {
     if (command === "view") return view;
-    if (command === "settings") return { engine: null, lines: 3 };
+    if (command === "settings") return { engine: null, lines: 3, claude: "/opt/claude", level: "beginner" };
     return null;
   });
   mockIPC(answer, { shouldMockEvents: true });
@@ -159,6 +159,7 @@ it("changes the settings", async () => {
   button("Save").click();
   await vi.waitFor(() => expect(document.querySelector("dialog")).toBeNull());
   expect(answer).toHaveBeenCalledWith("change_settings", {
-    settings: { engine: "/opt/engine", lines: 5 },
+    // What the dialog does not show stays as it is.
+    settings: { engine: "/opt/engine", lines: 5, claude: "/opt/claude", level: "beginner" },
   });
 });

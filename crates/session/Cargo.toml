@@ -9,6 +9,7 @@ repository.workspace = true
 
 [dependencies]
 chess-core.workspace = true
+coach.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
@@ -18,10 +19,16 @@ uci.workspace = true
 [dev-dependencies]
 tempfile.workspace = true
 
-# The scripted engine again, because tests only see programs of their own crate.
+# The scripted programs again, because tests only see those of their own crate.
 [[bin]]
 name = "session-fake-engine"
 path = "../uci/fake-engine/main.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "session-fake-claude"
+path = "../coach/fake-claude/main.rs"
 test = false
 doc = false
 

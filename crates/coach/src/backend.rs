@@ -86,6 +86,12 @@ impl Answer {
     pub async fn next(&mut self) -> Option<Result<Event, BackendError>> {
         self.events.recv().await
     }
+
+    /// Like dropping it, but waits until the LLM has been stopped.
+    pub async fn stop(mut self) {
+        self.task.abort();
+        let _ = (&mut self.task).await;
+    }
 }
 
 impl Drop for Answer {

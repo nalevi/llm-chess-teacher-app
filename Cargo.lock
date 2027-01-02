@@ -464,11 +464,12 @@ dependencies = [
 name = "chess-teacher"
 version = "0.1.0"
 dependencies = [
- "chess-core",
+ "coach",
  "session",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
+ "tokio",
  "uci",
 ]
 
@@ -3015,6 +3016,7 @@ name = "session"
 version = "0.1.0"
 dependencies = [
  "chess-core",
+ "coach",
  "serde",
  "serde_json",
  "tempfile",

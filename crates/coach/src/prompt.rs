@@ -1,16 +1,33 @@
 //! What the LLM is told.
 
+use chess_core::GamePosition;
+use serde::{Deserialize, Serialize};
 use uci::Analysis;
 
-use crate::{backend::Prompt, question::Question, tools, wording};
+use crate::{
+    backend::Prompt,
+    lines::{Part, Problem, QuotedLine},
+    question::Question,
+    tools, wording,
+};
 
 /// How much the player is assumed to know.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Level {
     Beginner,
     #[default]
     Club,
     Advanced,
+}
+
+/// An earlier question with its answer.
+#[derive(Debug, Clone)]
+pub struct Exchange {
+    /// What the question was about.
+    pub position: GamePosition,
+    pub question: String,
+    pub answer: Vec<Part>,
 }
 
 const RULES: &str = "\
@@ -72,6 +89,7 @@ pub(crate) fn build(
     question: &Question,
     analysis: Option<&Analysis>,
     level: Level,
+    earlier: &[Exchange],
     text: &str,
 ) -> Prompt {
     let position = &question.position;
@@ -83,10 +101,90 @@ pub(crate) fn build(
         system: format!("{RULES}\n\n{}", level.description()),
         question: format!(
             "Position\n{}\n\nEngine (evaluations in pawns, positive is good for White)\n{analysis}\n\
-             Facts about the board\n{}\n\nThe player asks:\n{}\n",
+             Facts about the board\n{}\n\n{}The player asks:\n{}\n",
             tools::describe_position(position),
             tools::bullets(&position.facts().sentences()),
+            describe_earlier(position, earlier),
             text.trim(),
         ),
+    }
+}
+
+/// Empty without earlier questions, so that a first question is not affected.
+fn describe_earlier(now: &GamePosition, earlier: &[Exchange]) -> String {
+    if earlier.is_empty() {
+        return String::new();
+    }
+    let mut out = "Earlier in this conversation\n\
+        Each answer is about the position of its own question, and its lines start there.\n"
+        .to_owned();
+    for exchange in earlier {
+        let fen = exchange.position.fen();
+        let position = if fen == now.fen() {
+            "the same position as now".to_owned()
+        } else {
+            format!("the position {fen}")
+        };
+        out.push_str(&format!(
+            "\nAbout {position}, the player asked:\n{}\nYou answered:\n{}\n",
+            exchange.question.trim(),
+            as_written(&exchange.answer).trim(),
+        ));
+    }
+    out.push('\n');
+    out
+}
+
+fn as_written(answer: &[Part]) -> String {
+    let part = |part: &Part| match part {
+        Part::Text(text) => text.clone(),
+        Part::Line(QuotedLine {
+            quoted, problem, ..
+        }) => match problem {
+            None => format!("[[{quoted}]]"),
+            Some(Problem::WrongSign(m)) => {
+                format!("[[{quoted}]] (wrong, {m} is not check or mate as claimed)")
+            }
+            // It must not be built upon.
+            Some(Problem::Empty | Problem::NotPlayable(_)) => {
+                format!("[[{quoted}]] (wrong, this cannot be played)")
+            }
+        },
+    };
+    answer.iter().map(part).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::check_lines;
+
+    #[test]
+    fn earlier_answers_are_repeated_with_their_position() {
+        let start = GamePosition::new();
+        assert_eq!(describe_earlier(&start, &[]), "");
+
+        let mut now = start.clone();
+        now.play("e4").unwrap();
+        let exchange = |position: &GamePosition, question: &str, answer: &str| Exchange {
+            position: position.clone(),
+            question: question.to_owned(),
+            answer: check_lines(position, answer),
+        };
+        let text = describe_earlier(
+            &now,
+            &[
+                exchange(&start, "What first?", "Play [[e4 e5]], not [[e5]]."),
+                exchange(&now, "And now?\n", "Try [[c5]], not [[e5#]]."),
+            ],
+        );
+        let (first, second) = text.split_once("And now?").unwrap();
+        assert!(first.contains(&format!("About the position {}", start.fen())));
+        assert!(first.contains("Play [[e4 e5]], not [[e5]] (wrong, this cannot be played)."));
+        assert!(first.ends_with("About the same position as now, the player asked:\n"));
+        assert_eq!(
+            second,
+            "\nYou answered:\nTry [[c5]], not [[e5#]] (wrong, e5# is not check or mate as claimed).\n\n"
+        );
     }
 }

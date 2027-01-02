@@ -2,6 +2,7 @@ use std::{
     error::Error,
     io::{Write, stdout},
     path::PathBuf,
+    sync::Arc,
 };
 
 use chess_core::GamePosition;
@@ -61,9 +62,9 @@ pub async fn ask(args: AskArgs) -> Result<(), Box<dyn Error>> {
     backend.model = args.model;
 
     let analyzer = args.engine.start().await?;
-    let mut coach = Coach::new(Box::new(backend), analyzer.clone()).await?;
+    let mut coach = Coach::new(Arc::new(backend), analyzer.clone()).await?;
     coach.level = args.level.into();
-    let result = match coach.ask(position.clone(), &args.question).await {
+    let result = match coach.ask(position.clone(), &[], &args.question).await {
         Ok(answer) => print_answer(&position, answer).await,
         Err(error) => Err(error.into()),
     };

@@ -2,7 +2,10 @@
 
 use std::{
     path::{Path, PathBuf},
-    sync::atomic::{AtomicU32, Ordering},
+    sync::{
+        Arc,
+        atomic::{AtomicU32, Ordering},
+    },
     time::Duration,
 };
 
@@ -24,7 +27,7 @@ async fn coach_with(backend: ClaudeCode) -> Coach {
     let log = temporary("engine");
     config.args = vec!["normal".to_owned(), log.display().to_string()];
     let analyzer = Analyzer::start(config).await.unwrap();
-    let mut coach = Coach::new(Box::new(backend), analyzer).await.unwrap();
+    let mut coach = Coach::new(Arc::new(backend), analyzer).await.unwrap();
     coach.analysis_time = Duration::from_millis(50);
     coach
 }
@@ -36,7 +39,7 @@ fn fake() -> ClaudeCode {
 /// Everything up to the end or the first error.
 async fn ask(backend: ClaudeCode, question: &str) -> (Vec<CoachEvent>, Option<BackendError>) {
     let coach = coach_with(backend).await;
-    let mut answer = coach.ask(GamePosition::new(), question).await.unwrap();
+    let mut answer = coach.ask(GamePosition::new(), &[], question).await.unwrap();
     let mut events = Vec::new();
     while let Some(event) = answer.next().await {
         match event {
@@ -163,7 +166,10 @@ async fn dropping_the_answer_stops_claude() {
     let file = temporary("cancel");
     let coach = coach_with(fake()).await;
     let question = format!("MODE:hang:{}", file.display());
-    let mut answer = coach.ask(GamePosition::new(), &question).await.unwrap();
+    let mut answer = coach
+        .ask(GamePosition::new(), &[], &question)
+        .await
+        .unwrap();
     let first = timeout(Duration::from_secs(20), answer.next()).await;
     assert!(first.unwrap().unwrap().is_ok());
     while !file.exists() {
@@ -179,7 +185,7 @@ async fn finished_games_can_be_discussed() {
     let mut position = GamePosition::new();
     position.play_all("f3 e5 g4 Qh4").unwrap();
     // The scripted program expects a normal analysis and says what is missing.
-    let mut answer = coach.ask(position, "What happened?").await.unwrap();
+    let mut answer = coach.ask(position, &[], "What happened?").await.unwrap();
     let Some(Err(BackendError::Failed(reason))) = answer.next().await else {
         panic!();
     };

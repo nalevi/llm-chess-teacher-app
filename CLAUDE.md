@@ -63,7 +63,20 @@ draws views and sends commands.
 
 ## Next: step 4, the coach's chat in the window
 
-Not planned in detail yet; show the owner a plan first.
+Three pull requests, each reviewed by the owner before the next one starts:
+
+1. Done: the conversation in `crates/session` (`chat.rs`) and the app's commands
+   for it. Published apart from `View`, because both change often. Each question
+   starts its own `Coach`, so no tool server runs between questions. The last
+   three answered questions are sent along; a first question is sent as in step 2.
+2. The chat in the window: a column of its own that can be hidden, streaming,
+   clickable lines (`play_from`), stop, level and Claude Code's path in the
+   settings. The settings dialog does not show those two yet.
+3. Arrows: pointing at a line shows its first move; a `show_on_board` tool. This
+   changes the tools and maybe the prompt, so the owner compares answers.
+
+After that: PGN, engine settings window, board themes (`ARCHITECTURE.md`,
+section 12).
 
 ## Step 2, coach in the terminal (done)
 

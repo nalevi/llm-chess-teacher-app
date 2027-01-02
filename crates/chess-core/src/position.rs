@@ -251,6 +251,16 @@ impl GamePosition {
         sans
     }
 
+    /// Converts a line of SAN moves to UCI.
+    pub fn san_line_to_uci<S: AsRef<str>>(&self, line: &[S]) -> Result<Vec<String>, MoveError> {
+        let mut position = self.clone();
+        for san in line {
+            position.play(san.as_ref())?;
+        }
+        let new = &position.moves[self.moves.len()..];
+        Ok(new.iter().map(ToString::to_string).collect())
+    }
+
     /// Adds move numbers to a SAN line starting here: `12... Nf6 13. Bg5`.
     pub fn number_line<S: AsRef<str>>(&self, sans: &[S]) -> String {
         self.numbered_moves(sans).join(" ")
@@ -434,6 +444,8 @@ mod tests {
         let sans = p.uci_line_to_san(&["e7e5", "g1f3", "b8c6"]);
         assert_eq!(sans, ["e5", "Nf3", "Nc6"]);
         assert_eq!(p.number_line(&sans), "1... e5 2. Nf3 Nc6");
+        assert_eq!(p.san_line_to_uci(&sans).unwrap(), ["e7e5", "g1f3", "b8c6"]);
+        assert!(p.san_line_to_uci(&["e5", "e5"]).is_err());
     }
 
     #[test]

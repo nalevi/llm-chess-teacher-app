@@ -19,6 +19,6 @@ pub use backend::{Answer, Backend, BackendError, Event, Prompt, ToolAccess};
 pub use claude_code::ClaudeCode;
 pub use coach::{Coach, CoachAnswer, CoachError, CoachEvent};
 pub use lines::{LineChecker, Part, Problem, QuotedLine, check_lines};
-pub use prompt::Level;
+pub use prompt::{Exchange, Level};
 pub use question::Question;
 pub use server::{Ticket, ToolServer};
