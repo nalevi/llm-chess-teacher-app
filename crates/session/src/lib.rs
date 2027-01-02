@@ -213,7 +213,7 @@ impl Session {
 
     /// Stops the coach's answer, if there is one.
     pub fn stop_answer(&self) {
-        self.change(|state| _ = state.chat.stop());
+        self.change(|state| state.chat.stop(EntryState::Stopped));
     }
 
     /// How many alternative moves the engine shows.
@@ -245,6 +245,10 @@ impl Session {
             return;
         }
         let old = self.change(|state| {
+            // The coach's tools use the old engine.
+            state.chat.stop(EntryState::Failed {
+                message: "the engine was replaced, ask again".to_owned(),
+            });
             state.engine = EngineView::Starting;
             state.engine_number = number;
             state.live_id = None;
@@ -281,11 +285,16 @@ impl Session {
         tokio::spawn(Self::follow(shared, number, live, status));
     }
 
-    /// Ends the running answer and the engine, and waits until their processes
-    /// are gone. No engine can be started afterwards.
+    /// Ends the coach's answers and the engine, and waits until their processes
+    /// are gone. No engine or answer can be
+    /// started afterwards.
     pub async fn shutdown(&self) {
-        let answer = self.change(|state| state.chat.stop());
-        if let Some(answer) = answer {
+        let answers = self.change(|state| {
+            state.coach = Err("the session has ended".to_owned());
+            state.chat.stop(EntryState::Stopped);
+            state.chat.take_ending()
+        });
+        for answer in answers {
             let _ = answer.await;
         }
         self.shared.wanted.send_replace(None);

@@ -16,6 +16,7 @@ test = false
 [dependencies]
 coach.workspace = true
 session.workspace = true
+tokio.workspace = true
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 uci.workspace = true

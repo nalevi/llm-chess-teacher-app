@@ -6,7 +6,7 @@ use uci::Analysis;
 
 use crate::{
     backend::Prompt,
-    lines::{Part, QuotedLine},
+    lines::{Part, Problem, QuotedLine},
     question::Question,
     tools, wording,
 };
@@ -142,8 +142,13 @@ fn as_written(answer: &[Part]) -> String {
             quoted, problem, ..
         }) => match problem {
             None => format!("[[{quoted}]]"),
+            Some(Problem::WrongSign(m)) => {
+                format!("[[{quoted}]] (wrong, {m} is not check or mate as claimed)")
+            }
             // It must not be built upon.
-            Some(_) => format!("[[{quoted}]] (wrong, this cannot be played)"),
+            Some(Problem::Empty | Problem::NotPlayable(_)) => {
+                format!("[[{quoted}]] (wrong, this cannot be played)")
+            }
         },
     };
     answer.iter().map(part).collect()
@@ -170,13 +175,16 @@ mod tests {
             &now,
             &[
                 exchange(&start, "What first?", "Play [[e4 e5]], not [[e5]]."),
-                exchange(&now, "And now?\n", "Try [[c5]]."),
+                exchange(&now, "And now?\n", "Try [[c5]], not [[e5#]]."),
             ],
         );
         let (first, second) = text.split_once("And now?").unwrap();
         assert!(first.contains(&format!("About the position {}", start.fen())));
         assert!(first.contains("Play [[e4 e5]], not [[e5]] (wrong, this cannot be played)."));
         assert!(first.ends_with("About the same position as now, the player asked:\n"));
-        assert_eq!(second, "\nYou answered:\nTry [[c5]].\n\n");
+        assert_eq!(
+            second,
+            "\nYou answered:\nTry [[c5]], not [[e5#]] (wrong, e5# is not check or mate as claimed).\n\n"
+        );
     }
 }

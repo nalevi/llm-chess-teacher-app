@@ -100,6 +100,8 @@ pub(crate) fn tidy(question: &str) -> Result<&str, AskError> {
 pub(crate) struct Chat {
     entries: Vec<Entry>,
     running: Option<Running>,
+    /// Stopped tasks that may still be ending their `claude`.
+    ending: Vec<JoinHandle<()>>,
     last_id: u64,
     changed: bool,
 }
@@ -174,15 +176,22 @@ impl Chat {
         self.changed = true;
     }
 
-    /// Stops the running answer, if there is one. The task ends a little later.
-    pub fn stop(&mut self) -> Option<JoinHandle<()>> {
-        let running = self.running.take()?;
-        self.end_entry(running.id, EntryState::Stopped);
-        Some(running.task)
+    /// Stops the running answer, if there is one. Its task ends a little later.
+    pub fn stop(&mut self, state: EntryState) {
+        if let Some(running) = self.running.take() {
+            self.end_entry(running.id, state);
+            self.ending.retain(|task| !task.is_finished());
+            self.ending.push(running.task);
+        }
+    }
+
+    /// The stopped tasks, to wait for their end.
+    pub fn take_ending(&mut self) -> Vec<JoinHandle<()>> {
+        std::mem::take(&mut self.ending)
     }
 
     pub fn clear(&mut self) {
-        self.running = None;
+        self.stop(EntryState::Stopped);
         self.entries.clear();
         self.changed = true;
     }

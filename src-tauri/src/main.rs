@@ -3,7 +3,7 @@
 // No console window next to the app on Windows.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use std::{path::PathBuf, sync::Arc};
+use std::{path::PathBuf, sync::Arc, time::Duration};
 
 use coach::{Backend, ClaudeCode};
 use session::{ChatView, Place, Session, Settings, SettingsFile, Step, View};
@@ -18,6 +18,7 @@ use uci::{EngineConfig, find_program};
 const VIEW_EVENT: &str = "view";
 /// Sent with a complete [`ChatView`] whenever the conversation changes.
 const CHAT_EVENT: &str = "chat";
+const CHAT_PAUSE: Duration = Duration::from_millis(50);
 
 fn main() {
     let app = tauri::Builder::default()
@@ -170,6 +171,8 @@ async fn send_chats(app: AppHandle, session: Session) {
     while chats.changed().await.is_ok() {
         let chat = chats.borrow_and_update().clone();
         let _ = app.emit(CHAT_EVENT, chat);
+        // Text arrives in tiny pieces, and each event holds the whole chat.
+        tokio::time::sleep(CHAT_PAUSE).await;
     }
 }
 

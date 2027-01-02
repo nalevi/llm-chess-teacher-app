@@ -21,12 +21,16 @@ fn temporary(name: &str) -> PathBuf {
     path
 }
 
-async fn session(test: &str) -> Session {
-    let session = Session::new();
+fn engine(test: &str) -> EngineConfig {
     let mut config = EngineConfig::new(env!("CARGO_BIN_EXE_session-fake-engine"));
     let log = temporary(&format!("{test}-engine"));
     config.args = vec!["normal".to_owned(), log.display().to_string()];
-    session.set_engine(Ok(config)).await;
+    config
+}
+
+async fn session(test: &str) -> Session {
+    let session = Session::new();
+    session.set_engine(Ok(engine(test))).await;
     let claude = ClaudeCode::new(env!("CARGO_BIN_EXE_session-fake-claude"));
     session.set_coach(Ok(Arc::new(claude)), Level::Club);
     session
@@ -176,6 +180,37 @@ async fn a_new_game_ends_the_conversation() {
     assert!(session.chats().borrow().entries.is_empty());
     assert_eq!(session.play_from(old, &["e4"]), Err(PlayError::Outdated));
     session.shutdown().await;
+}
+
+#[tokio::test]
+async fn a_new_engine_ends_the_answer() {
+    let session = session("new-engine").await;
+    let file = temporary("new-engine");
+    start_endless_answer(&session, &file).await;
+    session.set_engine(Ok(engine("new-engine-2"))).await;
+    let state = session.chats().borrow().entries[0].state.clone();
+    let EntryState::Failed { message } = state else {
+        panic!("{state:?}");
+    };
+    assert!(message.contains("engine was replaced"));
+    assert_ended(&file).await;
+    let chat = ask(&session, "MODE:whole").await;
+    assert_eq!(chat.entries[1].state, EntryState::Done);
+    session.shutdown().await;
+}
+
+#[tokio::test]
+async fn shutdown_waits_for_answers_stopped_before() {
+    let session = session("stop-and-quit").await;
+    let file = temporary("stop-and-quit");
+    start_endless_answer(&session, &file).await;
+    session.stop_answer();
+    session.shutdown().await;
+    let size = std::fs::metadata(&file).unwrap().len();
+    sleep(Duration::from_millis(300)).await;
+    assert_eq!(std::fs::metadata(&file).unwrap().len(), size);
+    let error = session.ask(place(&session), "Why?").unwrap_err();
+    assert_eq!(error, AskError::NoCoach("the session has ended".into()));
 }
 
 #[tokio::test]
