@@ -14,7 +14,7 @@ path = "src/main.rs"
 test = false
 
 [dependencies]
-chess-core.workspace = true
+coach.workspace = true
 session.workspace = true
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"

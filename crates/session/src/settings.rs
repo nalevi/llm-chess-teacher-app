@@ -4,6 +4,7 @@ use std::{
     sync::{Mutex, PoisonError},
 };
 
+use coach::Level;
 use serde::{Deserialize, Serialize};
 
 /// The most alternative moves that can be shown.
@@ -18,6 +19,10 @@ pub struct Settings {
     pub engine: Option<String>,
     /// Alternative moves shown for the current position.
     pub lines: u32,
+    /// Path of Claude Code. `None` looks in the usual places.
+    pub claude: Option<String>,
+    /// How much chess the coach may assume.
+    pub level: Level,
 }
 
 impl Default for Settings {
@@ -25,6 +30,8 @@ impl Default for Settings {
         Self {
             engine: None,
             lines: 3,
+            claude: None,
+            level: Level::default(),
         }
     }
 }
@@ -32,10 +39,12 @@ impl Default for Settings {
 impl Settings {
     /// Brings values into their allowed range.
     fn tidy(mut self) -> Self {
-        self.engine = self
-            .engine
-            .map(|path| path.trim().to_owned())
-            .filter(|path| !path.is_empty());
+        let tidy_path = |path: Option<String>| {
+            path.map(|path| path.trim().to_owned())
+                .filter(|path| !path.is_empty())
+        };
+        self.engine = tidy_path(self.engine);
+        self.claude = tidy_path(self.claude);
         self.lines = self.lines.clamp(1, MAX_LINES);
         self
     }
@@ -99,11 +108,15 @@ mod tests {
         file.set(Settings {
             engine: Some(" /opt/engine ".to_owned()),
             lines: 99,
+            claude: Some(" ".to_owned()),
+            level: Level::Beginner,
         })
         .unwrap();
         let wanted = Settings {
             engine: Some("/opt/engine".to_owned()),
             lines: MAX_LINES,
+            claude: None,
+            level: Level::Beginner,
         };
         assert_eq!(file.get(), wanted);
         assert_eq!(SettingsFile::open(path).get(), wanted);

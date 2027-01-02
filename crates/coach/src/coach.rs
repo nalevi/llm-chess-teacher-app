@@ -1,4 +1,4 @@
-use std::{io, time::Duration};
+use std::{io, sync::Arc, time::Duration};
 
 use chess_core::GamePosition;
 use serde_json::Value;
@@ -8,7 +8,7 @@ use uci::{Analyzer, AnalyzerError};
 use crate::{
     backend::{Answer, Backend, BackendError, Event, ToolAccess},
     lines::{LineChecker, Part},
-    prompt::{self, Level},
+    prompt::{self, Exchange, Level},
     question::Question,
     server::{Ticket, ToolServer},
 };
@@ -16,7 +16,7 @@ use crate::{
 /// Answers questions about positions: analyses, asks the LLM and checks the
 /// lines in its answer.
 pub struct Coach {
-    backend: Box<dyn Backend>,
+    backend: Arc<dyn Backend>,
     analyzer: Analyzer,
     server: ToolServer,
     pub level: Level,
@@ -43,7 +43,7 @@ pub enum CoachEvent {
 }
 
 impl Coach {
-    pub async fn new(backend: Box<dyn Backend>, analyzer: Analyzer) -> Result<Self, CoachError> {
+    pub async fn new(backend: Arc<dyn Backend>, analyzer: Analyzer) -> Result<Self, CoachError> {
         Ok(Self {
             backend,
             analyzer,
@@ -53,7 +53,14 @@ impl Coach {
         })
     }
 
-    pub async fn ask(&self, position: GamePosition, text: &str) -> Result<CoachAnswer, CoachError> {
+    /// `earlier` are questions and answers that this one may refer to, oldest
+    /// first.
+    pub async fn ask(
+        &self,
+        position: GamePosition,
+        earlier: &[Exchange],
+        text: &str,
+    ) -> Result<CoachAnswer, CoachError> {
         let checker = LineChecker::new(position.clone());
         let mut question = Question::new(position, self.analyzer.clone());
         question.analysis_time = self.analysis_time;
@@ -61,7 +68,7 @@ impl Coach {
             Some(_) => None,
             None => Some(question.analysis().await?),
         };
-        let prompt = prompt::build(&question, analysis.as_deref(), self.level, text);
+        let prompt = prompt::build(&question, analysis.as_deref(), self.level, earlier, text);
         let ticket = self.server.open(question)?;
         let access = ToolAccess {
             url: self.server.url(),
@@ -115,5 +122,10 @@ impl CoachAnswer {
                 }
             }
         }
+    }
+
+    /// Like dropping it, but waits until the LLM has been stopped.
+    pub async fn stop(self) {
+        self.answer.stop().await;
     }
 }

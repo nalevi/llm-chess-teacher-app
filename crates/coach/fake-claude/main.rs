@@ -4,11 +4,12 @@
 //! not as expected. Its messages are shortened copies of what Claude Code
 //! 2.1.352 really prints.
 //!
-//! The question chooses the behaviour with a word such as `MODE:crash`:
+//! The last question chooses the behaviour with a word such as `MODE:crash`:
 //!
 //! | Mode | Behaviour |
 //! |---|---|
 //! | none | Calls a tool, then answers in several pieces |
+//! | `earlier` | Says how many earlier questions it was told about |
 //! | `whole` | Sends the answer only with the final message |
 //! | `api-key` | Reports that it would use an API key |
 //! | `bad-token` | Uses a wrong token for the tools |
@@ -46,7 +47,7 @@ fn main() {
         );
     }
     let mode = prompt
-        .split_once("MODE:")
+        .rsplit_once("MODE:")
         .map_or("", |(_, rest)| rest.lines().next().unwrap());
 
     let server = &config["mcpServers"]["chess"];
@@ -79,6 +80,10 @@ fn main() {
             say(&json!({ "type": "rate_limit_event", "rate_limit_info": {
                 "status": "rejected", "resetsAt": 4_102_444_800_u64 } }));
             fail("rate_limit", "You've hit your limit");
+        }
+        "earlier" => {
+            let earlier = prompt.matches("the player asked:").count();
+            return finish(&format!("Earlier questions: {earlier}."));
         }
         "whole" => return finish("All at once: [[e4]]."),
         _ => {}

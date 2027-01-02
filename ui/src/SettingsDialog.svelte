@@ -31,7 +31,7 @@
 
   async function save(event: SubmitEvent) {
     event.preventDefault();
-    problem = await onsave({ engine: engine || null, lines });
+    problem = await onsave({ ...settings, engine: engine || null, lines });
     if (!problem) onclose();
   }
 </script>

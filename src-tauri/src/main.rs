@@ -3,9 +3,10 @@
 // No console window next to the app on Windows.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use std::path::PathBuf;
+use std::{path::PathBuf, sync::Arc};
 
-use session::{Place, Session, Settings, SettingsFile, Step, View};
+use coach::{Backend, ClaudeCode};
+use session::{ChatView, Place, Session, Settings, SettingsFile, Step, View};
 use tauri::{
     AppHandle, Emitter, Manager, RunEvent, State,
     async_runtime::{block_on, spawn},
@@ -15,6 +16,8 @@ use uci::{EngineConfig, find_program};
 
 /// Sent to the window with a complete [`View`] after every change.
 const VIEW_EVENT: &str = "view";
+/// Sent with a complete [`ChatView`] whenever the conversation changes.
+const CHAT_EVENT: &str = "chat";
 
 fn main() {
     let app = tauri::Builder::default()
@@ -23,9 +26,13 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             view,
             play,
+            play_from,
             go_to,
             step,
             new_game,
+            chat,
+            ask,
+            stop_answer,
             settings,
             change_settings,
             choose_engine,
@@ -40,6 +47,8 @@ fn main() {
             let session = app.state::<Session>().inner().clone();
             session.set_line_count(settings.lines);
             spawn(send_views(app.handle().clone(), session.clone()));
+            spawn(send_chats(app.handle().clone(), session.clone()));
+            use_coach(&session, &settings);
             use_engine(&session, settings);
             Ok(())
         })
@@ -63,6 +72,12 @@ fn play(session: State<'_, Session>, at: Place, moves: Vec<String>) -> Result<()
     session.play(at, &moves).map_err(|e| e.to_string())
 }
 
+/// For lines in the coach's answers, which start where the question was asked.
+#[tauri::command]
+fn play_from(session: State<'_, Session>, from: Place, moves: Vec<String>) -> Result<(), String> {
+    session.play_from(from, &moves).map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 fn go_to(session: State<'_, Session>, to: Place) -> Result<(), String> {
     session.go_to(to).map_err(|e| e.to_string())
@@ -76,6 +91,24 @@ fn step(session: State<'_, Session>, step: Step) {
 #[tauri::command]
 fn new_game(session: State<'_, Session>, fen: &str) -> Result<(), String> {
     session.new_game(fen).map_err(|e| e.to_string())
+}
+
+/// The conversation until the first event.
+#[tauri::command]
+fn chat(session: State<'_, Session>) -> ChatView {
+    session.chats().borrow().clone()
+}
+
+/// Returns as soon as the question is accepted. Async, because the answer needs
+/// the runtime.
+#[tauri::command]
+async fn ask(session: State<'_, Session>, at: Place, question: String) -> Result<(), String> {
+    session.ask(at, &question).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn stop_answer(session: State<'_, Session>) {
+    session.stop_answer();
 }
 
 #[tauri::command]
@@ -93,6 +126,7 @@ fn change_settings(
     let stored = file.set(settings);
     let new = file.get();
     session.set_line_count(new.lines);
+    use_coach(&session, &new);
     if new.engine != old.engine {
         use_engine(&session, new);
     }
@@ -129,6 +163,29 @@ async fn send_views(app: AppHandle, session: Session) {
         // Fails only while the window closes.
         let _ = app.emit(VIEW_EVENT, view);
     }
+}
+
+async fn send_chats(app: AppHandle, session: Session) {
+    let mut chats = session.chats();
+    while chats.changed().await.is_ok() {
+        let chat = chats.borrow_and_update().clone();
+        let _ = app.emit(CHAT_EVENT, chat);
+    }
+}
+
+/// Lets Claude Code answer, from the settings or else the installed one.
+fn use_coach(session: &Session, settings: &Settings) {
+    let coach = settings
+        .claude
+        .as_ref()
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("COACH_CLAUDE").map(PathBuf::from))
+        .or_else(|| find_program("claude"))
+        .map(|program| Arc::new(ClaudeCode::new(program)) as Arc<dyn Backend>)
+        .ok_or_else(|| {
+            "Claude Code was not found. Install it, or say where it is in the settings.".to_owned()
+        });
+    session.set_coach(coach, settings.level);
 }
 
 /// Starts the engine from the settings, or else one that is installed.
