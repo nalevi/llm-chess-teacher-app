@@ -69,9 +69,10 @@ Three pull requests, each reviewed by the owner before the next one starts:
    for it. Published apart from `View`, because both change often. Each question
    starts its own `Coach`, so no tool server runs between questions. The last
    three answered questions are sent along; a first question is sent as in step 2.
-2. The chat in the window: a column of its own that can be hidden, streaming,
-   clickable lines (`play_from`), stop, level and Claude Code's path in the
-   settings. The settings dialog does not show those two yet.
+2. Done: the chat in the window (`Chat.svelte`): a column of its own that can be
+   hidden, clickable lines (`play_from`), stop, and the coach's level and Claude
+   Code's path in the settings. The list follows an answer as it grows, but keeps
+   its question in sight.
 3. Arrows: pointing at a line shows its first move; a `show_on_board` tool. This
    changes the tools and maybe the prompt, so the owner compares answers.
 

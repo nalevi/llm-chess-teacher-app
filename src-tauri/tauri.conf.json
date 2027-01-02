@@ -12,8 +12,9 @@
     "windows": [
       {
         "title": "Chess Teacher",
-        "width": 1060,
-        "height": 720,
+        "width": 1400,
+        "height": 740,
+        "preventOverflow": true,
         "minWidth": 480,
         "minHeight": 480
       }

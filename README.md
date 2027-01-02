@@ -3,8 +3,9 @@
 A desktop chess analyzer with a built-in LLM coach. The engine judges the
 position, the coach explains it.
 
-**Status:** early. There is a first window with a board and live engine analysis,
-and a command-line tool with a first version of the coach. The design and the build order are in [ARCHITECTURE.md](ARCHITECTURE.md).
+**Status:** early. There is a window with a board, live engine analysis and the
+coach's chat, and a command-line tool. The design and the build order are in
+[ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Try it
 
@@ -26,6 +27,16 @@ move in the best lines to play the line up to there. The arrow keys walk
 through the game: ← and → by one move, ↑ to the start, ↓ to the end. Playing
 another move from an earlier position adds a variation.
 
+Ask the coach about the position on the board in the column on the right. Click a
+move in an answer to play the line up to there, or the label above a question to
+go back to its position. The settings say how much chess the coach may assume.
+
+### The coach
+
+The coach needs [Claude Code](https://code.claude.com/docs), installed
+(`brew install --cask claude-code`) and signed in with a Claude subscription
+(`claude auth login`). Questions count towards the limits of your plan.
+
 ### The command line
 
 ```sh
@@ -34,9 +45,7 @@ cargo run -p cli -- analyze --moves "1. e4 e5 2. Nf3 Nc6 3. Bb5" --lines 3 --tim
 cargo run -p cli -- analyze --fen "6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1" --json
 ```
 
-Ask the coach. This needs [Claude Code](https://code.claude.com/docs), installed
-(`brew install --cask claude-code`) and signed in with a Claude subscription
-(`claude auth login`). Questions count towards the limits of your plan.
+Ask the coach:
 
 ```sh
 cargo run -p cli -- ask "Why not take on e5?" --moves "1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Bxc6 dxc6"
@@ -61,7 +70,7 @@ line.
 | `crates/chess-core` | Positions, moves, notation, position facts |
 | `crates/uci` | Engine process, protocol, analysis scheduling |
 | `crates/coach` | Chess tools for an LLM (MCP), Claude Code backend, prompt, checks on answers |
-| `crates/session` | The open game with its live analysis, as the window shows it |
+| `crates/session` | The open game, its live analysis and the chat, as the window shows them |
 | `crates/cli` | The `coach` command-line tool |
 | `src-tauri` | The desktop app: window, commands, events |
 | `ui` | What the window shows (Svelte, chessground) |
