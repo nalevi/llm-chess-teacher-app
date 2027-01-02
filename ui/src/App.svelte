@@ -3,15 +3,21 @@
   import { listen } from "@tauri-apps/api/event";
   import { onMount } from "svelte";
   import Board from "./Board.svelte";
+  import Chat from "./Chat.svelte";
   import EvalBar from "./EvalBar.svelte";
   import Lines from "./Lines.svelte";
   import MoveList from "./MoveList.svelte";
   import NewGame from "./NewGame.svelte";
   import SettingsDialog from "./SettingsDialog.svelte";
   import { engineStatus, gameStatus, stepFor } from "./moves";
-  import type { Color, Place, Settings, Step, View } from "./view";
+  import type { ChatView, Color, Place, Settings, Step, View } from "./view";
+
+  /** Where the window remembers whether the chat is hidden. */
+  const CHAT_HIDDEN = "chat-hidden";
 
   let view = $state.raw<View | null>(null);
+  let chat = $state.raw<ChatView | null>(null);
+  let chatHidden = $state(localStorage.getItem(CHAT_HIDDEN) === "yes");
   let orientation = $state<Color>("white");
   let problem = $state("");
   let startingGame = $state(false);
@@ -23,14 +29,29 @@
   let engineTrouble = $derived(["restarting", "failed"].includes(view?.engine.state ?? ""));
 
   onMount(() => {
-    const listening = listen<View>("view", (event) => (view = event.payload));
+    // An event that came first is newer than the answer to the command.
+    const stopView = follow<View>("view", (latest) => (view = latest), (first) => (view ??= first));
+    const stopChat = follow<ChatView>("chat", (latest) => (chat = latest), (first) => (chat ??= first));
+    return () => {
+      stopView();
+      stopChat();
+    };
+  });
+
+  /** Events and the command that gives the current state have the same name. */
+  function follow<T>(name: string, onevent: (latest: T) => void, onfirst: (first: T) => void) {
+    const listening = listen<T>(name, (event) => onevent(event.payload));
     listening
-      .then(() => invoke<View>("view"))
-      // An event that came first is newer.
-      .then((first) => (view ??= first))
+      .then(() => invoke<T>(name))
+      .then(onfirst)
       .catch((error) => (problem = String(error)));
     return () => void listening.then((stop) => stop());
-  });
+  }
+
+  function hideChat(hidden: boolean) {
+    chatHidden = hidden;
+    localStorage.setItem(CHAT_HIDDEN, hidden ? "yes" : "no");
+  }
 
   /** Resolves to what went wrong, or to "". */
   async function attempt(command: string, args?: InvokeArgs): Promise<string> {
@@ -71,7 +92,7 @@
 <svelte:window {onkeydown} />
 
 {#if view && game}
-  <main>
+  <main class={{ chatting: !chatHidden }}>
     <div class="play">
       <EvalBar share={share} score={view.analysis?.lines[0]?.score ?? ""} {orientation} />
       <Board
@@ -119,12 +140,23 @@
       <div class="row">
         <button onclick={() => (startingGame = true)}>New game</button>
         <button onclick={openSettings}>Settings</button>
+        {#if chatHidden}<button onclick={() => hideChat(false)}>Show coach</button>{/if}
       </div>
     </aside>
+    <Chat
+      chat={chat ?? { entries: [] }}
+      at={game.at}
+      hidden={chatHidden}
+      onask={(question) => attempt("ask", { at: game.at, question })}
+      onstop={() => run("stop_answer")}
+      ongo={(to) => run("go_to", { to })}
+      onplay={(from, moves) => run("play_from", { from, moves })}
+      onhide={() => hideChat(true)}
+    />
   </main>
   {#if startingGame}
     <NewGame
-      replaces={game.tree.length > 0}
+      replaces={game.tree.length > 0 || !!chat?.entries.length}
       onstart={(fen) => attempt("new_game", { fen })}
       onclose={() => (startingGame = false)}
     />
@@ -132,7 +164,7 @@
   {#if settings}
     <SettingsDialog
       {settings}
-      onchoose={() => invoke<string | null>("choose_engine")}
+      onchoose={(title) => invoke<string | null>("choose_program", { title })}
       onsave={(settings) => attempt("change_settings", { settings })}
       onclose={() => (settings = null)}
     />
@@ -150,6 +182,10 @@
     height: 100%;
     padding: 20px;
   }
+  main.chatting {
+    grid-template-columns: auto minmax(240px, 1fr) minmax(300px, 1.3fr);
+    max-width: 1800px;
+  }
   .play {
     /* As large as the window allows, with room for the lines. */
     --board: min(100vh - 40px, 100vw - 340px);
@@ -157,6 +193,9 @@
     grid-template-columns: auto var(--board);
     gap: 8px;
     align-self: start;
+  }
+  .chatting .play {
+    --board: min(100vh - 40px, 100vw - 664px);
   }
   aside {
     display: flex;
@@ -197,12 +236,27 @@
   .engine.problem {
     color: var(--problem);
   }
+  /* The chat goes below the rest. */
+  @media (max-width: 960px) {
+    main.chatting {
+      grid-template-columns: auto minmax(240px, 1fr);
+      height: auto;
+    }
+    .chatting .play {
+      --board: min(100vh - 40px, 100vw - 340px);
+    }
+    .chatting > :global(:last-child) {
+      grid-column: 1 / -1;
+    }
+  }
   @media (max-width: 720px) {
-    main {
+    main,
+    main.chatting {
       grid-template-columns: minmax(0, 1fr);
       height: auto;
     }
-    .play {
+    .play,
+    .chatting .play {
       --board: calc(100vw - 70px);
     }
   }

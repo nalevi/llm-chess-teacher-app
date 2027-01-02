@@ -36,7 +36,7 @@ fn main() {
             stop_answer,
             settings,
             change_settings,
-            choose_engine,
+            choose_program,
             restart_engine,
         ])
         .setup(|app| {
@@ -136,13 +136,8 @@ fn change_settings(
 
 /// Lets the user pick a program. `None` if they changed their mind.
 #[tauri::command]
-async fn choose_engine(app: AppHandle) -> Result<Option<String>, String> {
-    let Some(file) = app
-        .dialog()
-        .file()
-        .set_title("Choose a chess engine")
-        .blocking_pick_file()
-    else {
+async fn choose_program(app: AppHandle, title: String) -> Result<Option<String>, String> {
+    let Some(file) = app.dialog().file().set_title(title).blocking_pick_file() else {
         return Ok(None);
     };
     let path = file.into_path().map_err(|e| e.to_string())?;
